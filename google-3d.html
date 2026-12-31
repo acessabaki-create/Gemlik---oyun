@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Gemlik gerçek görüntü sürüş denemesi</title>
+<script src="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Cesium.js"></script>
+<link href="https://cdn.jsdelivr.net/npm/cesium@1.124.0/Build/Cesium/Widgets/widgets.css" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+html,body,#v{margin:0;width:100%;height:100%;overflow:hidden;background:#0e1116;color:#fff;font:16px/1.45 system-ui,sans-serif;touch-action:none}
+#p{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(#0a5cffdd,#0e1116f2);z-index:9;padding:20px;overflow:auto}
+#p .box{max-width:540px;width:100%}
+h1{font-size:36px;line-height:1.08;margin:0 0 10px}
+label{display:block;font-weight:700;margin-top:12px}
+input{width:100%;font:15px monospace;padding:12px;margin:6px 0 0;border-radius:10px;border:0}
+#go{font:800 19px system-ui;background:#ffb400;color:#14110f;border:0;border-radius:12px;padding:14px 30px;margin-top:16px;cursor:pointer;min-height:50px}
+.small{font-size:13px;opacity:.85}
+#err{color:#ffd0c8;font-weight:700;margin-top:10px}
+.hud{position:fixed;z-index:5;text-shadow:0 1px 3px #000;pointer-events:none}
+#spd{top:10px;left:12px;font-weight:800;font-size:30px}
+#spd span{display:block;font-size:14px;font-weight:600}
+#st{top:60px;left:12px;font-size:15px;font-weight:700;max-width:70vw;background:#000a;padding:6px 10px;border-radius:8px}#st:empty{display:none}#dbg{bottom:100px;left:12px;font-size:12px;opacity:.85}
+.btn{position:fixed;right:12px;z-index:6;font:800 15px system-ui;background:#000a;color:#fff;border:2px solid #fff8;border-radius:10px;padding:10px 14px;min-height:44px;cursor:pointer}
+#sw{top:10px}#cam{top:62px}#rst{top:114px}#dn{top:166px;background:#ffb400dd;color:#14110f}
+.touch{position:fixed;bottom:18px;display:none;gap:12px;z-index:6}
+.touch.l{left:16px}.touch.r{right:16px}
+.tb{width:72px;height:72px;border-radius:50%;border:2px solid #fff9;background:#00000066;color:#fff;font:800 26px system-ui;touch-action:none}
+.tb.on{background:#ffb400aa}
+body.t .touch{display:flex}
+.cesium-viewer-bottom{opacity:.8}
+</style>
+</head>
+<body>
+<div id="v"></div>
+<div class="hud" id="spd">0 km/s<span id="vn">Araba</span></div>
+<div class="hud" id="st"></div>
+<div class="hud" id="dbg"></div>
+<button class="btn" id="sw" type="button">Motora geç (E)</button>
+<button class="btn" id="cam" type="button">Kamera (C)</button>
+<button class="btn" id="rst" type="button">Başa dön (R)</button>
+<button class="btn" id="dn" type="button">Yere in (G)</button>
+<div class="touch l"><button class="tb" id="tl" type="button" aria-label="Sola">◀</button><button class="tb" id="tr" type="button" aria-label="Sağa">▶</button></div>
+<div class="touch r"><button class="tb" id="tbk" type="button" aria-label="Fren">▼</button><button class="tb" id="tg" type="button" aria-label="Gaz">▲</button></div>
+
+<div id="p"><div class="box">
+<h1>Gemlik, gerçek görüntüyle</h1>
+<p>Google Haritalar'daki gerçek 3D Gemlik görüntüsünün üzerinde araba ya da motor sür.</p>
+<label for="tok">Cesium ion erişim anahtarı (Access Token)</label>
+<input id="tok" placeholder="eyJhbGciOi... ile başlayan uzun anahtar" autocomplete="off" spellcheck="false">
+<label for="gkey">Ya da Google Maps API anahtarı (varsa)</label>
+<input id="gkey" placeholder="AIza... ile başlayan anahtar" autocomplete="off" spellcheck="false">
+<label style="display:flex;gap:10px;align-items:center;font-weight:600"><input type="checkbox" id="compat" style="width:24px;height:24px;margin:0"> Uyumlu mod (ekran boş kalırsa işaretle)</label>
+<button id="go" type="button">Gemlik'e git</button>
+<div id="err">Sayfa yükleniyor… Bu yazı değişmiyorsa sayfa Chrome'da açılmamış olabilir.</div>
+<p class="small">Anahtar sadece bu tarayıcıda saklanır, kimseye gönderilmez. Kontroller: W A S D veya oklar, boşluk el freni, E araba ve motor, C kamera, R başlangıç. Telefonda ekrandaki düğmeler.</p>
+</div></div>
+
+<script>
+{
+const $=i=>document.getElementById(i);
+const T=$('tok'),G=$('gkey');
+const errBox=$('err');errBox.textContent=(typeof Cesium==='undefined')?'Harita kütüphanesi indirilemedi. İnternet bağlantısını kontrol edip sayfayı yenile.':'Hazır. Anahtarı yapıştırıp Gemlik\'e git\'e bas.';
+window.addEventListener('error',e=>{const t='Hata: '+(e.message||e);if($('p').style.display==='none')$('st').textContent=t;else errBox.textContent=t});
+window.addEventListener('unhandledrejection',e=>{const t='Hata: '+((e.reason&&e.reason.message)||e.reason);if($('p').style.display==='none')$('st').textContent=t;else errBox.textContent=t});
+try{$('compat').checked=localStorage.getItem('gemlikCompat')==='1';T.value=localStorage.getItem('gemlikIonToken')||'';G.value=localStorage.getItem('gemlikGoogleKey')||''}catch(e){}
+if(matchMedia('(pointer:coarse)').matches)document.body.classList.add('t');
+addEventListener('touchstart',()=>document.body.classList.add('t'),{once:true,passive:true});
+
+// Start: Gemlik city square by the sea (approximate)
+const START={lon:29.1550,lat:40.4318,h:Math.PI*1.5};
+const SPEC={car:{name:'Araba',max:33,acc:8,brake:15,wb:2.7,steer:0.6,cam:[13,-0.2],len:4.2,wid:1.8,hei:1.45},
+            bike:{name:'Motor',max:40,acc:10,brake:13,wb:1.45,steer:0.55,cam:[8,-0.17],len:2.0,wid:0.7,hei:1.5}};
+const S={mode:'car',lon:START.lon,lat:START.lat,h:START.h,v:0,steer:0,alt:null,cam:0,lean:0};
+const K={},touch={};
+
+function hold(id,key){const el=$(id);const on=e=>{e.preventDefault();touch[key]=1;el.classList.add('on');try{el.setPointerCapture(e.pointerId)}catch(_){}};const off=()=>{touch[key]=0;el.classList.remove('on')};el.addEventListener('pointerdown',on);el.addEventListener('pointerup',off);el.addEventListener('pointercancel',off);el.addEventListener('lostpointercapture',off)}
+hold('tl','l');hold('tr','r');hold('tg','g');hold('tbk','b');
+const KM={ArrowUp:'u',KeyW:'u',ArrowDown:'d',KeyS:'d',ArrowLeft:'l',KeyA:'l',ArrowRight:'r',KeyD:'r',Space:'hb'};
+addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(KM[e.code]){K[KM[e.code]]=1;e.preventDefault()}if(!e.repeat){if(e.code==='KeyE')toggle();if(e.code==='KeyC')S.cam=(S.cam+1)%3;if(e.code==='KeyR')reset();if(e.code==='KeyG')ground()}});
+addEventListener('keyup',e=>{if(KM[e.code])K[KM[e.code]]=0});
+addEventListener('blur',()=>{for(const k in K)K[k]=0});
+$('sw').onclick=()=>toggle();$('cam').onclick=()=>S.cam=(S.cam+1)%3;$('rst').onclick=()=>reset();$('dn').onclick=()=>ground();
+function toggle(){S.mode=S.mode==='car'?'bike':'car';S.v*=0.3;$('vn').textContent=SPEC[S.mode].name;$('sw').textContent=S.mode==='car'?'Motora geç (E)':'Arabaya geç (E)';buildVehicle&&buildVehicle()}
+function reset(){Object.assign(S,{lon:START.lon,lat:START.lat,h:START.h,v:0,steer:0,alt:START.alt??null})}
+let buildVehicle=null;let ground=()=>{};
+
+$('go').onclick=async()=>{
+ const tok=T.value.trim(),gk=G.value.trim();
+ if(!tok&&!gk){$('err').textContent='Bir anahtar yapıştırman gerekiyor.';return}
+ if(typeof Cesium==='undefined'){$('err').textContent='Harita kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';return}
+ try{localStorage.setItem('gemlikCompat',$('compat').checked?'1':'0');localStorage.setItem('gemlikIonToken',tok);localStorage.setItem('gemlikGoogleKey',gk)}catch(e){}
+ $('err').textContent='Gemlik yükleniyor…';
+ let viewer,ts;
+ try{
+  if(tok)Cesium.Ion.defaultAccessToken=tok;
+  const compat=$('compat').checked;
+  viewer=new Cesium.Viewer('v',{contextOptions:{requestWebgl1:compat,webgl:{powerPreference:'high-performance'}},baseLayer:tok?Cesium.ImageryLayer.fromWorldImagery():false,timeline:false,animation:false,baseLayerPicker:false,geocoder:false,homeButton:false,sceneModePicker:false,navigationHelpButton:false,infoBox:false,selectionIndicator:false,fullscreenButton:false,requestRenderMode:false});
+  viewer.scene.skyAtmosphere.show=true;
+  // some tablet graphics chips draw nothing with the logarithmic depth buffer
+  if(compat||matchMedia('(pointer:coarse)').matches)viewer.scene.logarithmicDepthBuffer=false;
+  try{const gl=viewer.scene.context._gl;const ext=gl.getExtension('WEBGL_debug_renderer_info');window.__gpu=(viewer.scene.context.webgl2?'WebGL2 ':'WebGL1 ')+(ext?gl.getParameter(ext.UNMASKED_RENDERER_WEBGL):'')}catch(e){window.__gpu='?'}
+  // satellite map on a flat globe underneath: the screen is never empty, even if the 3D city is slow
+  viewer.scene.globe.depthTestAgainstTerrain=false;viewer.scene.globe.baseColor=Cesium.Color.fromCssColorString('#1f6f8b');
+  viewer.scene.renderError.addEventListener((sc,err)=>{$('st').textContent='Çizim hatası: '+((err&&err.message)||err)+'. Sayfayı yenileyip tekrar dene.'});
+  if(gk&&!tok){Cesium.GoogleMaps.defaultApiKey=gk}
+  const mobile=matchMedia('(pointer:coarse)').matches;
+  ts=await Cesium.createGooglePhotorealistic3DTileset(undefined,{maximumScreenSpaceError:mobile?28:16,cacheBytes:(mobile?160:512)*1024*1024,maximumCacheOverflowBytes:(mobile?64:256)*1024*1024});
+  if(mobile)viewer.resolutionScale=Math.min(1,1.25/(window.devicePixelRatio||1));
+  viewer.canvas.addEventListener('webglcontextlost',e=>{$('st').textContent='Tabletin ekran kartı belleği doldu, görüntü durdu. Sayfayı yenileyip tekrar dene.'});
+  viewer.scene.primitives.add(ts);
+ }catch(e){
+  console.error(e);
+  const code=e&&(e.statusCode||(e.response&&e.response.statusCode));
+  let why='Gerçek görüntü açılamadı.';
+  if(code===401)why='Anahtar kabul edilmedi (401). Cesium ion sitesindeki Access Tokens sayfasından Default anahtarı baştan sona yeniden kopyalayıp yapıştır.';
+  else if(code===404||code===403)why='Hesabında Google 3D görüntüsü açık görünmüyor ('+code+'). Cesium ion sitesinde Asset Depot bölümüne gir, "Google Photorealistic 3D Tiles" kartını bulup "Add to my assets" de, sonra tekrar dene.';
+  else if(!code)why='Cesium sunucusuna ulaşılamadı. İnternet bağlantısını kontrol et, sayfayı yenileyip tekrar dene.';
+  $('err').textContent=why+' (ayrıntı: '+(code?code+' ':'')+(e&&e.message||e)+')';
+  if(viewer)viewer.destroy();
+  return;
+ }
+ $('p').style.display='none';
+ const sc=viewer.scene;sc.screenSpaceCameraController.enableInputs=false;
+ const st0=$('st');let loaded=0,failed=0;
+ ts.tileLoad.addEventListener(()=>{loaded++});
+ ts.tileFailed.addEventListener(err=>{failed++;st0.textContent='Görüntü parçası indirilemedi ('+failed+'): '+((err&&err.message)||'bilinmeyen hata')});
+ // first show Gemlik from above so the imagery loads where we look
+ const topView=(lon,lat)=>{viewer.camera.lookAtTransform(Cesium.Matrix4.IDENTITY);viewer.camera.setView({destination:Cesium.Cartesian3.fromDegrees(lon,lat-0.0025,520),orientation:{heading:0,pitch:Cesium.Math.toRadians(-65),roll:0}})};
+ topView(START.lon,START.lat);
+
+ // vehicle made of simple parts, placed relative to the vehicle each frame
+ let parts=[];
+ const RED=Cesium.Color.fromCssColorString('#d7261e'),DARK=Cesium.Color.fromCssColorString('#1d2a36'),BLK=Cesium.Color.fromCssColorString('#141414'),BLUE=Cesium.Color.fromCssColorString('#0a5cff'),YEL=Cesium.Color.fromCssColorString('#ffb400');
+ function part(dim,off,color){const st={pos:Cesium.Cartesian3.fromDegrees(S.lon,S.lat,0),q:Cesium.Quaternion.IDENTITY};const e=viewer.entities.add({position:new Cesium.CallbackPositionProperty(()=>st.pos,false),orientation:new Cesium.CallbackProperty(()=>st.q,false),box:{dimensions:new Cesium.Cartesian3(dim[0],dim[1],dim[2]),material:color}});e._off=off;e._st=st;parts.push(e)}
+ buildVehicle=()=>{parts.forEach(p=>viewer.entities.remove(p));parts=[];
+  if(S.mode==='car'){part([1.8,4.2,0.65],[0,0,0.65],RED);part([1.6,2.1,0.6],[0,-0.25,1.25],DARK);for(const [x,y] of[[-0.9,1.35],[0.9,1.35],[-0.9,-1.35],[0.9,-1.35]])part([0.28,0.72,0.72],[x,y,0.36],BLK)}
+  else{part([0.25,1.5,0.35],[0,0,0.6],BLK);part([0.45,0.9,0.38],[0,0.15,0.95],BLUE);part([0.15,0.66,0.66],[0,0.72,0.33],BLK);part([0.15,0.66,0.66],[0,-0.68,0.33],BLK);part([0.46,0.32,0.62],[0,-0.25,1.45],BLK);part([0.34,0.34,0.34],[0,-0.05,1.9],YEL)}
+ };
+ buildVehicle();
+ // always-visible marker over the car, even if buildings or the ground cover it
+ const markSt={pos:Cesium.Cartesian3.fromDegrees(S.lon,S.lat,0)};
+ viewer.entities.add({position:new Cesium.CallbackPositionProperty(()=>markSt.pos,false),point:{pixelSize:16,color:Cesium.Color.fromCssColorString('#ffb400'),outlineColor:Cesium.Color.BLACK,outlineWidth:3,disableDepthTestDistance:Number.POSITIVE_INFINITY},label:{text:'SEN',font:'bold 15px system-ui',fillColor:Cesium.Color.WHITE,outlineColor:Cesium.Color.BLACK,outlineWidth:3,style:Cesium.LabelStyle.FILL_AND_OUTLINE,pixelOffset:new Cesium.Cartesian2(0,-22),disableDepthTestDistance:Number.POSITIVE_INFINITY}});
+ let overview=true,findT=0,findT_terrain=false,startT=performance.now(),refineUntil=0;
+ st0.textContent='Gemlik yukarıdan yükleniyor…';
+ const prog=setInterval(()=>{if(overview&&!failed)st0.textContent='Gemlik yükleniyor, araba yere iniyor… ('+loaded+' parça)'},800);
+ // find the ground under a point by looking straight down from high above at the real 3D data
+ const OK=h=>Number.isFinite(h)&&h>-20&&h<1200;// a height outside this is a graphics-chip reading error, not Gemlik
+ function groundAt(lon,lat){const hit=sc.clampToHeight(Cesium.Cartesian3.fromDegrees(lon,lat,900),parts);if(!hit)return null;const h=Cesium.Cartographic.fromCartesian(hit).height;return OK(h)?h:null}
+ // terrain heights computed on the processor, used when the graphics chip can't measure the ground
+ let terrain=null,badReads=0;
+ Cesium.CesiumTerrainProvider.fromIonAssetId(1).then(t=>{terrain=t}).catch(()=>{});
+ async function terrainAt(lon,lat){if(!terrain)return null;try{const r=await Cesium.sampleTerrainMostDetailed(terrain,[Cesium.Cartographic.fromDegrees(lon,lat)]);const h=r[0].height;return OK(h)?h+0.3:null}catch(e){return null}}
+ setInterval(async()=>{if(S.alt===null||badReads<3)return;const h=await terrainAt(S.lon,S.lat);if(h!==null)S.alt+= (h-S.alt)*0.5},500);
+ function land(h,msg){refineUntil=performance.now()+8000;S.alt=h;START.alt=START.alt??h;S.v=0;overview=false;clearInterval(prog);st0.textContent=msg||''}
+ ground=async()=>{let h=groundAt(S.lon,S.lat);if(h===null)h=await terrainAt(S.lon,S.lat);if(h!==null){land(h,'Yere indi.');setTimeout(()=>{if($('st').textContent==='Yere indi.')$('st').textContent=''},1500)}else{overview=true;S.alt=null;startT=performance.now();topView(S.lon,S.lat);st0.textContent='Zemin aranıyor…'}};
+ sc.sampleHeightMostDetailed([Cesium.Cartographic.fromDegrees(START.lon,START.lat)],parts).then(r=>{const h=r&&r[0]&&r[0].height;if(S.alt===null&&OK(h))land(h,'')}).catch(()=>{});
+ sc.postRender.addEventListener(()=>{if(S.alt!==null)return;if(++findT%15)return;const h=groundAt(S.lon,S.lat);if(h!==null){land(h,'');return}
+  if(performance.now()-startT>9000&&!findT_terrain){findT_terrain=true;badReads=3;terrainAt(S.lon,S.lat).then(h=>{if(S.alt===null)land(h??38,'')})}});
+ const enu=new Cesium.Matrix4(),tmp=new Cesium.Cartesian3(),hpr=new Cesium.HeadingPitchRoll();
+ let last=performance.now(),camH=S.h;
+ const st=$('st');
+ sc.preRender.addEventListener(()=>{
+  const now=performance.now(),dt=Math.min(0.05,(now-last)/1000);last=now;
+  const sp=SPEC[S.mode];
+  const up=K.u||touch.g,dn=K.d||touch.b,lf=K.l||touch.l,rt=K.r||touch.r;
+  const thr=(up?1:0)-(dn?1:0),stv=(rt?1:0)-(lf?1:0);
+  if(S.alt!==null){
+   if(thr>0)S.v+=sp.acc*(1-Math.max(0,S.v)/sp.max*0.85)*dt;else if(thr<0){if(S.v>0.3)S.v-=sp.brake*dt;else S.v=Math.max(-7,S.v-sp.acc*0.6*dt)}
+   S.v-=S.v*0.12*dt+Math.sign(S.v)*0.6*dt;if(!thr&&Math.abs(S.v)<0.3)S.v=0;if(K.hb)S.v*=Math.max(0,1-3*dt);
+  }
+  const ms=sp.steer/(1+Math.abs(S.v)/18);S.steer+=(stv*ms-S.steer)*Math.min(1,8*dt);
+  S.h+=S.v/sp.wb*Math.tan(S.steer)*dt;// heading: 0 = north, clockwise
+  const d=S.v*dt;
+  const nlat=S.lat+Math.cos(S.h)*d/111320,nlon=S.lon+Math.sin(S.h)*d/(111320*Math.cos(S.lat*Math.PI/180));
+  // ground height under the vehicle from the real 3D data
+  const probe=Cesium.Cartesian3.fromDegrees(nlon,nlat,(S.alt??60)+50);
+  const hit=S.alt===null?null:sc.clampToHeight(probe,parts);
+  let g=hit?Cesium.Cartographic.fromCartesian(hit):null;if(g&&!OK(g.height)){g=null;badReads++}
+  if(g){
+   if(false){}
+   else if(performance.now()<refineUntil&&Math.abs(g.height-S.alt)<80){S.alt=g.height;S.lat=nlat;S.lon=nlon}// detail still arriving: follow the real ground
+   else if(g.height-S.alt>2.2&&Math.abs(S.v)>0.5){S.v*=-0.25;}// wall or building: bounce
+   else{S.alt+=(g.height-S.alt)*Math.min(1,10*dt);S.lat=nlat;S.lon=nlon}
+  }else{S.lat=nlat;S.lon=nlon;}
+  const alt=S.alt??0;
+  const base=Cesium.Cartesian3.fromDegrees(S.lon,S.lat,alt);
+  Cesium.Transforms.eastNorthUpToFixedFrame(base,undefined,enu);
+  S.lean+=((S.mode==='bike'?S.steer*Math.min(1,Math.abs(S.v)/8)*1.2:0)-S.lean)*Math.min(1,6*dt);
+  hpr.heading=S.h;hpr.pitch=-S.lean*0.5;hpr.roll=0;
+  const q=Cesium.Transforms.headingPitchRollQuaternion(base,hpr);
+  markSt.pos=Cesium.Cartesian3.fromDegrees(S.lon,S.lat,alt+2.6);
+  const sh=Math.sin(S.h),ch=Math.cos(S.h);
+  for(const p of parts){const [ox,oy,oz]=p._off;// x right, y forward, z up
+   const e=ox*ch+oy*sh,n=-ox*sh+oy*ch;p._st.pos=Cesium.Matrix4.multiplyByPoint(enu,new Cesium.Cartesian3(e,n,oz),new Cesium.Cartesian3());p._st.q=q}
+  // chase camera
+  camH+=(S.h-camH)*Math.min(1,4*dt);
+  const target=Cesium.Cartesian3.fromDegrees(S.lon,S.lat,alt+1.2);
+  const r=S.cam===0?sp.cam[0]:S.cam===1?sp.cam[0]*0.55:90,pi=S.cam===2?-1.1:sp.cam[1];
+  if(!overview){viewer.camera.lookAt(target,new Cesium.HeadingPitchRange(camH,pi,r));}
+  {const c=viewer.camera.positionCartographic;$('dbg').textContent='Kamera yüksekliği '+Math.round(c.height)+' m · zemin '+(S.alt===null?'aranıyor':Math.round(S.alt)+' m')+' · '+loaded+' parça · '+(window.__gpu||'')+' · konum '+Cesium.Math.toDegrees(c.latitude).toFixed(4)+', '+Cesium.Math.toDegrees(c.longitude).toFixed(4)}
+  $('spd').firstChild.nodeValue=Math.round(Math.abs(S.v)*3.6)+' km/s';
+ });
+ 
+};
+}
+</script>
+</body>
+</html>
