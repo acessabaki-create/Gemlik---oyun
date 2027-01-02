@@ -219,6 +219,19 @@ function slab(G,ax,az,ux,uz,nx,nz,t0,t1,d0,d1,y0,y1,col,top=true,sides=true){con
  const q=(p0,p1,p2,p3,n)=>{const i0=G.v(...p0,...n,0,0,col),i1=G.v(...p1,...n,1,0,col),i2=G.v(...p2,...n,1,1,col),i3=G.v(...p3,...n,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};
  q(P(t0,d1,y0),P(t1,d1,y0),P(t1,d1,y1),P(t0,d1,y1),[nx,0,nz]);if(top)q(P(t0,d1,y1),P(t1,d1,y1),P(t1,d0,y1),P(t0,d0,y1),[0,1,0]);q(P(t0,d0,y0),P(t1,d0,y0),P(t1,d1,y0),P(t0,d1,y0),[0,-1,0]);
  if(sides){q(P(t0,d0,y0),P(t0,d1,y0),P(t0,d1,y1),P(t0,d0,y1),[-ux,0,-uz]);q(P(t1,d1,y0),P(t1,d0,y0),P(t1,d0,y1),P(t1,d1,y1),[ux,0,uz])}}
+function mansard(C,p,H,A){const n=p.length,ins=Math.min(2.6,Math.sqrt(A)*.16),rh=ins*.62,q=[];
+ for(let i=0;i<n;i++){const a=p[(i+n-1)%n],b=p[i],c=p[(i+1)%n];let e1x=b[0]-a[0],e1z=b[1]-a[1],e2x=c[0]-b[0],e2z=c[1]-b[1];const l1=Math.hypot(e1x,e1z)||1,l2=Math.hypot(e2x,e2z)||1;e1x/=l1;e1z/=l1;e2x/=l2;e2z/=l2;
+  // inward normals for a counter-clockwise ring
+  const n1x=-e1z,n1z=e1x,n2x=-e2z,n2z=e2x;let bx=n1x+n2x,bz=n1z+n2z;const bl=Math.hypot(bx,bz);if(bl<.2)return false;bx/=bl;bz/=bl;const cs=bx*n1x+bz*n1z;if(cs<.35)return false;const dd=ins/cs;
+  const qx=b[0]+bx*dd,qz=b[1]+bz*dd;if(!inPoly(qx,qz,p.flat()))return false;q.push([qx,qz])}
+ let a2=0;for(let i=0;i<n;i++){const u=q[i],v=q[(i+1)%n];a2+=u[0]*v[1]-v[0]*u[1]}if(a2/2<A*.2)return false;
+ for(let i=0;i<n;i++){const u=q[i],v=q[(i+1)%n];const ex=v[0]-u[0],ez=v[1]-u[1],cr=(q[(i+2)%n][0]-v[0])*ez-(q[(i+2)%n][1]-v[1])*ex;}
+ const G=C.tiles,rc=pick(ROOFC);
+ for(let i=0;i<n;i++){const a=p[i],b=p[(i+1)%n],qa=q[i],qb=q[(i+1)%n];const ex=b[0]-a[0],ez=b[1]-a[1],L=Math.hypot(ex,ez)||1;const nx=ez/L,nz=-ex/L,ny=.8;
+  const i0=G.v(a[0],H,a[1],nx,ny,nz,0,0,rc),i1=G.v(b[0],H,b[1],nx,ny,nz,L/2,0,rc),i2=G.v(qb[0],H+rh,qb[1],nx,ny,nz,L/2,ins/1.6,rc),i3=G.v(qa[0],H+rh,qa[1],nx,ny,nz,0,ins/1.6,rc);G.tri(i0,i2,i1);G.tri(i0,i3,i2)}
+ const contour=q.map(v=>new THREE.Vector2(v[0],v[1]));const faces=THREE.ShapeUtils.triangulateShape(contour,[]);const R=C.roofs,base=R.p.length/3;for(const v of q)R.v(v[0],H+rh,v[1],0,1,0,v[0]/4,v[1]/4,rc);
+ for(const f of faces){const [j0,j1,j2]=f;const ax=q[j1][0]-q[j0][0],az=q[j1][1]-q[j0][1],bx=q[j2][0]-q[j0][0],bz=q[j2][1]-q[j0][1];if(az*bx-ax*bz>=0)R.tri(base+j0,base+j1,base+j2);else R.tri(base+j0,base+j2,base+j1)}
+ return true}
 function railQuad(G,ax,az,ux,uz,nx,nz,t0,t1,d,y0,y1){const P=(t,dd,y)=>[ax+ux*t+nx*dd,y,az+uz*t+nz*dd];const L=t1-t0;
  const add=(p0,p1,p2,p3,n,l)=>{const i0=G.v(...p0,...n,0,0,WHITE),i1=G.v(...p1,...n,l,0,WHITE),i2=G.v(...p2,...n,l,1,WHITE),i3=G.v(...p3,...n,0,1,WHITE);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};
  add(P(t0,d,y0),P(t1,d,y0),P(t1,d,y1),P(t0,d,y1),[nx,0,nz],L/1.2)}
@@ -253,7 +266,7 @@ const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
  const WG=C[fv];let acc=0;
  const hip=!ind&&b.k!=='m'&&p.length===4&&A<700&&lv<=5&&hash(mx,mz)<(lv<=2?.85:fv==='wallsC'?.2:.68);
  const balcK=(!ind&&b.k!=='m'&&b.k!=='pub'&&lv>=3&&fv!=='wallsB'&&A>60)?(fv==='wallsC'?'C':fv==='wallsD'?'D':'A'):null;
- const parapet=!ind&&!hip&&lv>=3&&b.k!=='m';
+ const mans=!ind&&!mosq&&!hip&&lv<=5&&lv>=2&&p.length>4&&p.length<=14&&A>90&&A<1600&&hash(mz*1.7,mx*.9)<.55;const parapet=!ind&&!hip&&!mans&&lv>=3&&b.k!=='m';
  for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<.05)continue;const nx=dz/L,nz=-dx/L;
   if(GF){const nb=Math.max(1,Math.round(L/4.5));for(let j=0;j<nb;j++){const t0=j/nb,t1=(j+1)/nb,si=Math.floor(hash(a[0]*7+j,a[1]*3)*12),u1=(si%4)/4+.004,u0=(si%4+1)/4-.004,v1=1-Math.floor(si/4)/3-.004,v0=1-(Math.floor(si/4)+1)/3+.004;
     const x0=a[0]+dx*t0,z0=a[1]+dz*t0,x1=a[0]+dx*t1,z1=a[1]+dz*t1,g=C.shops;const q0=g.v(x0,0,z0,nx,0,nz,u0,v0,WHITE),q1=g.v(x1,0,z1,nx,0,nz,u1,v0,WHITE),q2=g.v(x1,GF,z1,nx,0,nz,u1,v1,WHITE),q3=g.v(x0,GF,z0,nx,0,nz,u0,v1,WHITE);g.tri(q0,q2,q1);g.tri(q0,q3,q2)}}
@@ -299,6 +312,7 @@ const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
   const m03=[(q[0][0]+q[3][0])/2,(q[0][1]+q[3][1])/2],m12=[(q[1][0]+q[2][0])/2,(q[1][1]+q[2][1])/2];const R1=[m03[0]+ux*inset,H+rh,m03[1]+uz*inset],R2=[m12[0]-ux*inset,H+rh,m12[1]-uz*inset];
   const P3=q.map(v=>[v[0],H,v[1]]);const rc=pick(TILEC);
   addFace(C.tiles,[P3[0],P3[1],R2,R1],rc);addFace(C.tiles,[P3[2],P3[3],R1,R2],rc);addFace(C.tiles,[P3[1],P3[2],R2],rc);addFace(C.tiles,[P3[3],P3[0],R1],rc);
+ }else if(mans&&mansard(C,p,H,A)){
  }else{const contour=p.map(q=>new THREE.Vector2(q[0],q[1]));const faces=THREE.ShapeUtils.triangulateShape(contour,[]);const rc=b.k==='m'?new THREE.Color('#9aa3a8'):pick(ROOFC);const G=C.roofs;
   const base=G.p.length/3;for(const q of p)G.v(q[0],H,q[1],0,1,0,q[0]/4,q[1]/4,rc);
   for(const f of faces){const [i0,i1,i2]=f;const ax=p[i1][0]-p[i0][0],az=p[i1][1]-p[i0][1],bx=p[i2][0]-p[i0][0],bz=p[i2][1]-p[i0][1];const ny=az*bx-ax*bz;if(ny>=0)G.tri(base+i0,base+i1,base+i2);else G.tri(base+i0,base+i2,base+i1)}
@@ -316,7 +330,12 @@ const facadeE=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);spec
 const facadeM=ctex(128,256,(g,w,h)=>{g.fillStyle='#ece5d6';g.fillRect(0,0,w,h);g.strokeStyle='rgba(120,105,85,.18)';g.lineWidth=1;for(let y=0;y<h;y+=10){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();const o=(y/10)%2?0:16;for(let x=o;x<w;x+=32){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+10);g.stroke()}}
  const arch=(cx,y0,y1,rw)=>{g.fillStyle='#d8ceba';g.beginPath();g.moveTo(cx-rw-5,y1);g.lineTo(cx-rw-5,y0);g.arc(cx,y0,rw+5,Math.PI,0);g.lineTo(cx+rw+5,y1);g.fill();g.fillStyle='#26343d';g.beginPath();g.moveTo(cx-rw,y1);g.lineTo(cx-rw,y0);g.arc(cx,y0,rw,Math.PI,0);g.lineTo(cx+rw,y1);g.fill();g.strokeStyle='#9aa4a8';g.lineWidth=2;g.beginPath();g.moveTo(cx,y0-rw);g.lineTo(cx,y1);g.moveTo(cx-rw,(y0+y1)/2);g.lineTo(cx+rw,(y0+y1)/2);g.stroke()};
  arch(64,150,226,22);arch(64,62,104,14);g.fillStyle='#d2c7b2';g.fillRect(0,0,w,10);g.fillRect(0,236,w,20)});
-const M={awn:new THREE.MeshStandardMaterial({map:awnT,vertexColors:true,roughness:.9,side:THREE.DoubleSide}),zebra:new THREE.MeshStandardMaterial({map:zebraT,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-7}),balc:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),railA:new THREE.MeshStandardMaterial({map:railT,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:.4}),railC:new THREE.MeshPhysicalMaterial({color:0xa9c7d6,transparent:true,opacity:.5,roughness:.05,metalness:.1,side:THREE.DoubleSide,depthWrite:false}),walls:new THREE.MeshStandardMaterial({map:facadeT,vertexColors:true,roughness:.85}),wallsB:new THREE.MeshStandardMaterial({map:facadeB,vertexColors:true,roughness:.9}),wallsC:new THREE.MeshStandardMaterial({map:facadeC,vertexColors:true,roughness:.6,metalness:.05}),wallsD:new THREE.MeshStandardMaterial({map:facadeD,vertexColors:true,roughness:.85}),wallsM:new THREE.MeshStandardMaterial({map:facadeM,vertexColors:true,roughness:.8}),wallsE:new THREE.MeshStandardMaterial({map:facadeE,vertexColors:true,roughness:.88}),ind:new THREE.MeshStandardMaterial({map:indT,vertexColors:true,roughness:.7,metalness:.15}),
+// relief from the facade's own picture: dark glass sits deeper than the wall, so windows read as set back
+function reliefN(tex,k){const src=tex.image,w=src.width,h=src.height,d=src.getContext('2d').getImageData(0,0,w,h).data,L=new Float32Array(w*h);for(let i=0;i<w*h;i++){const y=(d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11)/255;L[i]=y<.45?0:y<.7?.5:1}
+ const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d'),o=g.createImageData(w,h);const at=(x,y)=>L[((y+h)%h)*w+((x+w)%w)];
+ for(let y=0;y<h;y++)for(let x=0;x<w;x++){const dx=(at(x+1,y)-at(x-1,y))*k,dy=(at(x,y+1)-at(x,y-1))*k,l=Math.hypot(dx,dy,1),j=(y*w+x)*4;o.data[j]=(-dx/l*.5+.5)*255;o.data[j+1]=(dy/l*.5+.5)*255;o.data[j+2]=(1/l*.5+.5)*255;o.data[j+3]=255}
+ g.putImageData(o,0,0);const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=mobile?2:8;return t}
+const M={awn:new THREE.MeshStandardMaterial({map:awnT,vertexColors:true,roughness:.9,side:THREE.DoubleSide}),zebra:new THREE.MeshStandardMaterial({map:zebraT,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-7}),balc:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.8}),railA:new THREE.MeshStandardMaterial({map:railT,alphaTest:.5,side:THREE.DoubleSide,roughness:.5,metalness:.4}),railC:new THREE.MeshPhysicalMaterial({color:0xa9c7d6,transparent:true,opacity:.5,roughness:.05,metalness:.1,side:THREE.DoubleSide,depthWrite:false}),walls:new THREE.MeshStandardMaterial({map:facadeT,normalMap:reliefN(facadeT,2.2),normalScale:new THREE.Vector2(1.4,1.4),vertexColors:true,roughness:.85}),wallsB:new THREE.MeshStandardMaterial({map:facadeB,normalMap:reliefN(facadeB,2.2),normalScale:new THREE.Vector2(1.4,1.4),vertexColors:true,roughness:.9}),wallsC:new THREE.MeshStandardMaterial({map:facadeC,normalMap:reliefN(facadeC,2.2),normalScale:new THREE.Vector2(1.4,1.4),vertexColors:true,roughness:.6,metalness:.05}),wallsD:new THREE.MeshStandardMaterial({map:facadeD,normalMap:reliefN(facadeD,2.2),normalScale:new THREE.Vector2(1.4,1.4),vertexColors:true,roughness:.85}),wallsM:new THREE.MeshStandardMaterial({map:facadeM,vertexColors:true,roughness:.8}),wallsE:new THREE.MeshStandardMaterial({map:facadeE,normalMap:reliefN(facadeE,2.2),normalScale:new THREE.Vector2(1.4,1.4),vertexColors:true,roughness:.88}),ind:new THREE.MeshStandardMaterial({map:indT,vertexColors:true,roughness:.7,metalness:.15}),
  roofs:new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95}),tiles:new THREE.MeshStandardMaterial({map:tileT,vertexColors:true,roughness:.85,side:THREE.DoubleSide}),shops:new THREE.MeshStandardMaterial({map:shopAtlas,roughness:.5,metalness:.05}),
  walk:new THREE.MeshStandardMaterial({map:paverT,roughness:.9}),road:new THREE.MeshStandardMaterial({map:asphaltT,roughness:.93,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-4}),
  dash:new THREE.MeshStandardMaterial({map:dashT,transparent:true,roughness:.6,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-6})};
