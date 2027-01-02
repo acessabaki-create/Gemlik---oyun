@@ -223,7 +223,7 @@ function railQuad(G,ax,az,ux,uz,nx,nz,t0,t1,d,y0,y1){const P=(t,dd,y)=>[ax+ux*t+
  add(P(t0,d,y0),P(t1,d,y0),P(t1,d,y1),P(t0,d,y1),[nx,0,nz],L/1.2)}
 const railT=ctex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#2b3035';g.fillRect(0,0,w,6);g.fillRect(0,h-5,w,5);for(let x=4;x<w;x+=11)g.fillRect(x,0,3,h)});railT.colorSpace=THREE.SRGBColorSpace;
 const awnT=ctex(64,32,(g,w,h)=>{for(let x=0;x<w;x+=16){g.fillStyle='#ffffff';g.fillRect(x,0,8,h);g.fillStyle='#d8d8d8';g.fillRect(x+8,0,8,h)}g.fillStyle='rgba(0,0,0,.15)';g.fillRect(0,h-4,w,4)});
-const AWNC=['#c0392b','#2e7d4f','#1f5fa0','#d18b1f','#7a2a5a','#8a8f96'].map(c=>new THREE.Color(c));
+const KAWN=['#e8dcc0','#d8c6a0','#cbb99a','#efe7d4','#c9a77a'].map(c=>new THREE.Color(c));const AWNC=['#c0392b','#2e7d4f','#1f5fa0','#d18b1f','#7a2a5a','#8a8f96'].map(c=>new THREE.Color(c));
 const BALC_C=[new THREE.Color('#ecebe6'),new THREE.Color('#b9b7b1'),new THREE.Color('#f2f0ea')];
 const dens=new Map();for(const b of D.b){const k=Math.floor(b.p[0]/60)*100003+Math.floor(b.p[1]/60);dens.set(k,(dens.get(k)||0)+1)}
 const densAt=(x,z)=>{let n=0;const gx=Math.floor(x/60),gz=Math.floor(z/60);for(let a=-1;a<=1;a++)for(let c=-1;c<=1;c++)n+=dens.get((gx+a)*100003+gz+c)||0;return n};
@@ -234,7 +234,7 @@ function estLevels(b,A,mx,mz){if(b.h>0){realH++;return b.h}estH++;if(b.t==='g')r
  const dC=Math.hypot(mx,mz),dn=densAt(mx,mz),cd=coastDist(mx,mz),r=hash(mx*1.7,mz*2.3);
  let lv=dC<600?5:dC<1200?4.5:dC<2000?4:dC<3200?3:2.2;
  if(dn>45)lv+=1;else if(dn<12)lv-=1.3;
- if(cd<140&&dn>12)lv+=1.6;           // Kordon front row is taller
+ if(cd<140&&dn>12)lv+=cd<70?2.4:1.6;           // Kordon front row is taller
  if(A<60)lv=Math.min(lv,2);else if(A<110)lv-=1;else if(A>500)lv+=1;
  if(b.t==='h')lv=Math.min(lv,2+(r<.3?1:0));
  if(b.k==='m')lv=Math.max(2,Math.min(lv,3));
@@ -245,6 +245,7 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
  let mx=0,mz=0;for(const q of p){mx+=q[0];mz+=q[1]}mx/=p.length;mz/=p.length;
  const C=chunk(mx,mz);const ind=b.k==='ind'||b.t==='i';
  let lv,H;if(ind){if(b.h>0){realH++;H=b.h*3.4}else{estH++;H=A>3000?13:A>900?10:7}lv=H/3}else{lv=estLevels(b,A,mx,mz);H=Math.max(3,lv*3+0.6)}
+const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
  const mosq=b.k==='m'&&!/cemevi/i.test(D.names[b.n]||'');if(mosq){H=A>700?14:A>250?10:7.5;lv=1}
  const rv=hash(mz*3.1,mx*1.3);const fv=mosq?'wallsM':ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
  const col=mosq?new THREE.Color('#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
@@ -257,7 +258,7 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
     const x0=a[0]+dx*t0,z0=a[1]+dz*t0,x1=a[0]+dx*t1,z1=a[1]+dz*t1,g=C.shops;const q0=g.v(x0,0,z0,nx,0,nz,u0,v0,WHITE),q1=g.v(x1,0,z1,nx,0,nz,u1,v0,WHITE),q2=g.v(x1,GF,z1,nx,0,nz,u1,v1,WHITE),q3=g.v(x0,GF,z0,nx,0,nz,u0,v1,WHITE);g.tri(q0,q2,q1);g.tri(q0,q3,q2)}}
   const bay=mosq?4.2:ind?6:3.2,fl=(ind||mosq)?H:3;const y0=GF,vv=(H-y0)/fl;
   let street=false;if(!ind&&!mosq&&lv>=3&&L>=4)roadGrid.near((a[0]+c[0])/2,(a[1]+c[1])/2,16,s=>{if(!street&&!s.foot&&segDist((a[0]+c[0])/2,(a[1]+c[1])/2,s.ax,s.az,s.bx,s.bz)<s.w/2+10)street=true});
-  const cd=(street&&L>=6&&b.k!=='pub'&&hash(a[0]*1.3,c[1]*.7)<.72)?(fv==='wallsC'?.8:1.05):0;const yc=GF?GF:3.0;
+  const cd=(street&&L>=6&&b.k!=='pub'&&hash(a[0]*1.3,c[1]*.7)<(kord?.92:.72))?(fv==='wallsC'?.8:1.05):0;const yc=GF?GF:3.0;
   const np=(!ind&&!mosq&&lv>=3&&L>12)?Math.round(L/9):1;
   for(let k=0;k<np;k++){const t0=k/np,t1=(k+1)/np,pc=k===0?col:(fv==='wallsB'?pick(OLDPAL):PAL[Math.floor(hash(a[0]+k*7.1,a[1]-k*3.3)*PAL.length)]);
    const xa=a[0]+dx*t0,za=a[1]+dz*t0,xb=a[0]+dx*t1,zb=a[1]+dz*t1,ua=(acc+L*t0)/bay,ub=(acc+L*t1)/bay;
@@ -283,9 +284,9 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
     slab(C.roofs,a[0],a[1],ux,uz,nx,nz,t0,t1,-D,o,H+dh-.01,H+dh,ROOFGREY,true,false)}}
   if(balcK&&L>=5){const A0=[a[0]+nx*cd,a[1]+nz*cd];
    if(street){const ux=dx/L,uz=dz/L,t0=.5,t1=L-.5,dep=balcK==='C'?1.25:1.1,bc=BALC_C[Math.floor(rv*3)];
-    const awnOn=hash(a[1],c[0])<.45,ac=AWNC[Math.floor(hash(c[0],a[1])*AWNC.length)];
+    const awnOn=hash(a[1],c[0])<(kord?.92:.45),ac=kord?KAWN[Math.floor(hash(c[0],a[1])*KAWN.length)]:AWNC[Math.floor(hash(c[0],a[1])*AWNC.length)];
     for(let f=1;f<lv;f++){const yb=GF?GF+ (f-1)*3+3:.6+f*3;if(yb>H-1)break;
-     if(awnOn&&hash(f,a[0])<.8){const G=C.awn,P=(t,d,y)=>[A0[0]+ux*t+nx*d,y,A0[1]+uz*t+nz*d],y0=yb+2.55,y1=yb+1.95;const ny=.7,nn=.7;const i0=G.v(...P(t0,0,y0),nx*nn,ny,nz*nn,0,0,ac),i1=G.v(...P(t1,0,y0),nx*nn,ny,nz*nn,(t1-t0)/1.2,0,ac),i2=G.v(...P(t1,dep+.15,y1),nx*nn,ny,nz*nn,(t1-t0)/1.2,1,ac),i3=G.v(...P(t0,dep+.15,y1),nx*nn,ny,nz*nn,0,1,ac);G.tri(i0,i2,i1);G.tri(i0,i3,i2)}slab(C.balc,A0[0],A0[1],ux,uz,nx,nz,t0,t1,0,dep,yb-.18,yb,bc,true,false);
+     if(awnOn&&(kord||hash(f,a[0])<.8)){const G=C.awn,P=(t,d,y)=>[A0[0]+ux*t+nx*d,y,A0[1]+uz*t+nz*d],y0=yb+2.55,y1=yb+1.95;const ny=.7,nn=.7;const i0=G.v(...P(t0,0,y0),nx*nn,ny,nz*nn,0,0,ac),i1=G.v(...P(t1,0,y0),nx*nn,ny,nz*nn,(t1-t0)/1.2,0,ac),i2=G.v(...P(t1,dep+.15,y1),nx*nn,ny,nz*nn,(t1-t0)/1.2,1,ac),i3=G.v(...P(t0,dep+.15,y1),nx*nn,ny,nz*nn,0,1,ac);G.tri(i0,i2,i1);G.tri(i0,i3,i2)}slab(C.balc,A0[0],A0[1],ux,uz,nx,nz,t0,t1,0,dep,yb-.18,yb,bc,true,false);
      if(balcK==='D')slab(C.balc,A0[0],A0[1],ux,uz,nx,nz,t0,t1,dep-.1,dep,yb,yb+1.0,col,false,false);else railQuad(balcK==='C'?C.railC:C.railA,A0[0],A0[1],ux,uz,nx,nz,t0,t1,dep,yb,yb+1.0)}}}
   if(parapet&&L>2){const G=C.balc,y1=H+.7;const P=(t,d,y)=>[a[0]+dx*t/L+nx*(d+cd),y,a[1]+dz*t/L+nz*(d+cd)];const q=(p0,p1,p2,p3,n)=>{const i0=G.v(...p0,...n,0,0,col),i1=G.v(...p1,...n,1,0,col),i2=G.v(...p2,...n,1,1,col),i3=G.v(...p3,...n,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};q(P(0,.04,H),P(L,.04,H),P(L,.04,y1),P(0,.04,y1),[nx,0,nz]);q(P(0,.04,y1),P(L,.04,y1),P(L,-.22,y1),P(0,-.22,y1),[0,1,0])}
   acc+=L;segs.push([a[0],a[1],c[0],c[1]]);if(H>5&&!ind)edgeGrid.add(a[0],a[1],c[0],c[1],{ax:a[0],az:a[1],bx:c[0],bz:c[1],nx,nz,L,H})}
