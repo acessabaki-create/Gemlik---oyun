@@ -78,7 +78,7 @@ const D=window.GEMLIK;
 const mobile=matchMedia('(pointer:coarse)').matches;
 const VIS=mobile?620:950;            // draw distance for town blocks
 const canvas=$('c');
-const renderer=new THREE.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
+const renderer=new THREE.WebGLRenderer({canvas,stencil:true,antialias:!mobile,powerPreference:'high-performance'});
 renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.2:1.75));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.6;
@@ -166,14 +166,14 @@ const inSea=(x,z)=>D.sea.some(p=>inPoly(x,z,p));
 
 // ---------- ground, sea, areas
 const [bx0,bz0,bx1,bz1]=D.bounds;
-{const t=groundT.clone();t.needsUpdate=true;t.repeat.set(1500,1500);const g=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000,150,150),new THREE.MeshStandardMaterial({color:0xa39c8c,map:t,roughness:1}));g.rotation.x=-Math.PI/2;g.position.y=-0.05;g.receiveShadow=true;scene.add(g)}
+{const t=groundT.clone();t.needsUpdate=true;t.repeat.set(1500,1500);const g=new THREE.Mesh(new THREE.PlaneGeometry(30000,30000,150,150),new THREE.MeshStandardMaterial({color:0xa39c8c,map:t,roughness:1,stencilWrite:true,stencilRef:1,stencilFunc:THREE.NotEqualStencilFunc}));g.rotation.x=-Math.PI/2;g.position.y=-0.05;g.receiveShadow=true;scene.add(g)}
 const waterM=new THREE.MeshStandardMaterial({color:0x2d6a7e,roughness:.12,metalness:.25,normalMap:waterN,normalScale:new THREE.Vector2(.35,.35),polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1});waterN.repeat.set(1/40,1/40);
 function polyGeo(flat,y,uvs=6){const s=new THREE.Shape();for(let i=0;i<flat.length;i+=2){const x=flat[i],z=flat[i+1];i?s.lineTo(x,-z):s.moveTo(x,-z)}const g=new THREE.ShapeGeometry(s);g.rotateX(-Math.PI/2);g.translate(0,y,0);const P=g.attributes.position,U=g.attributes.uv;for(let k=0;k<P.count;k++)U.setXY(k,P.getX(k)/uvs,P.getZ(k)/uvs);return g}
 for(const s of D.sea){const m=new THREE.Mesh(polyGeo(s,0.03,1),waterM);m.receiveShadow=true;scene.add(m)}
 const parkM=new THREE.MeshStandardMaterial({map:grassT,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),parkingM=new THREE.MeshStandardMaterial({map:asphaltT,roughness:.95,color:0xbbbbbb,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),
  plazaM=new THREE.MeshStandardMaterial({map:paverT,roughness:.9,color:0xf2ece2,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-3}),sandM=new THREE.MeshStandardMaterial({map:groundT,color:0xe0cfa4,roughness:1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
 const labels=[];
-for(const a of D.a){const m=new THREE.Mesh(polyGeo(a.p,a.k==='water'?0.035:0.04,a.k==='plaza'?2.5:6),a.k==='water'?waterM:a.k==='park'?parkM:a.k==='plaza'?plazaM:a.k==='sand'?sandM:parkingM);m.receiveShadow=true;{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<a.p.length;i+=2){x0=Math.min(x0,a.p[i]);x1=Math.max(x1,a.p[i]);z0=Math.min(z0,a.p[i+1]);z1=Math.max(z1,a.p[i+1])}(x1-x0>CH*.6||z1-z0>CH*.6?scene:chunk((x0+x1)/2,(z0+z1)/2).grp).add(m)}
+const waterAreas=[];for(const a of D.a){if(a.k==='water'){waterAreas.push(a);continue}const m=new THREE.Mesh(polyGeo(a.p,a.k==='water'?0.035:0.04,a.k==='plaza'?2.5:6),a.k==='water'?waterM:a.k==='park'?parkM:a.k==='plaza'?plazaM:a.k==='sand'?sandM:parkingM);m.receiveShadow=true;{let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9;for(let i=0;i<a.p.length;i+=2){x0=Math.min(x0,a.p[i]);x1=Math.max(x1,a.p[i]);z0=Math.min(z0,a.p[i+1]);z1=Math.max(z1,a.p[i+1])}(x1-x0>CH*.6||z1-z0>CH*.6?scene:chunk((x0+x1)/2,(z0+z1)/2).grp).add(m)}
  if(a.n>=0){let mx=0,mz=0;for(let i=0;i<a.p.length;i+=2){mx+=a.p[i];mz+=a.p[i+1]}labels.push({x:mx/(a.p.length/2),z:mz/(a.p.length/2),H:2,t:D.names[a.n]})}}
 for(const p of D.pier){const g=p.c?polyGeo(p.p,0.06,3):null;if(g){const m=new THREE.Mesh(g,plazaM);m.receiveShadow=true;scene.add(m)}}
 
@@ -251,7 +251,7 @@ const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
  const rv=hash(mz*3.1,mx*1.3);const fv=mosq?'wallsM':ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
  const col=mosq?new THREE.Color('#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
  const WG=C[fv];let acc=0;
- const hip=!ind&&b.k!=='m'&&p.length===4&&A<700&&lv<=5&&hash(mx,mz)<(lv<=2?.8:fv==='wallsC'?.15:.5);
+ const hip=!ind&&b.k!=='m'&&p.length===4&&A<700&&lv<=5&&hash(mx,mz)<(lv<=2?.85:fv==='wallsC'?.2:.68);
  const balcK=(!ind&&b.k!=='m'&&b.k!=='pub'&&lv>=3&&fv!=='wallsB'&&A>60)?(fv==='wallsC'?'C':fv==='wallsD'?'D':'A'):null;
  const parapet=!ind&&!hip&&lv>=3&&b.k!=='m';
  for(let i=0;i<p.length;i++){const a=p[i],c=p[(i+1)%p.length];const dx=c[0]-a[0],dz=c[1]-a[1],L=Math.hypot(dx,dz);if(L<.05)continue;const nx=dz/L,nz=-dx/L;
@@ -291,6 +291,7 @@ const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
      if(awnOn&&(kord||hash(f,a[0])<.8)){const G=C.awn,P=(t,d,y)=>[A0[0]+ux*t+nx*d,y,A0[1]+uz*t+nz*d],y0=yb+2.55,y1=yb+1.95;const ny=.7,nn=.7;const i0=G.v(...P(t0,0,y0),nx*nn,ny,nz*nn,0,0,ac),i1=G.v(...P(t1,0,y0),nx*nn,ny,nz*nn,(t1-t0)/1.2,0,ac),i2=G.v(...P(t1,dep+.15,y1),nx*nn,ny,nz*nn,(t1-t0)/1.2,1,ac),i3=G.v(...P(t0,dep+.15,y1),nx*nn,ny,nz*nn,0,1,ac);G.tri(i0,i2,i1);G.tri(i0,i3,i2)}slab(C.balc,A0[0],A0[1],ux,uz,nx,nz,t0,t1,0,dep,yb-.18,yb,bc,true,false);
      if(balcK==='D')slab(C.balc,A0[0],A0[1],ux,uz,nx,nz,t0,t1,dep-.1,dep,yb,yb+1.0,col,false,false);else railQuad(balcK==='C'?C.railC:C.railA,A0[0],A0[1],ux,uz,nx,nz,t0,t1,dep,yb,yb+1.0)}}}
   if(parapet&&L>2){const G=C.balc,y1=H+.7;const P=(t,d,y)=>[a[0]+dx*t/L+nx*(d+cd),y,a[1]+dz*t/L+nz*(d+cd)];const q=(p0,p1,p2,p3,n)=>{const i0=G.v(...p0,...n,0,0,col),i1=G.v(...p1,...n,1,0,col),i2=G.v(...p2,...n,1,1,col),i3=G.v(...p3,...n,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};q(P(0,.04,H),P(L,.04,H),P(L,.04,y1),P(0,.04,y1),[nx,0,nz]);q(P(0,.04,y1),P(L,.04,y1),P(L,-.22,y1),P(0,-.22,y1),[0,1,0])}
+  if(!ind&&!mosq&&lv>=2&&L>2&&!hip){const ux=dx/L,uz=dz/L;slab(C.roofs,a[0],a[1],ux,uz,nx,nz,-.02,L+.02,cd,cd+.38,H-.32,H,col.clone().multiplyScalar(.93),true,false);if(GF&&!cd)slab(C.roofs,a[0],a[1],ux,uz,nx,nz,0,L,0,.22,GF,GF+.28,col,true,false)}
   acc+=L;segs.push([a[0],a[1],c[0],c[1]]);if(H>5&&!ind)edgeGrid.add(a[0],a[1],c[0],c[1],{ax:a[0],az:a[1],bx:c[0],bz:c[1],nx,nz,L,H})}
  // roof: red-tiled hip roof on small four-sided blocks of flats, flat roof otherwise
  if(hip){const e0=[p[1][0]-p[0][0],p[1][1]-p[0][1]],e1=[p[2][0]-p[1][0],p[2][1]-p[1][1]];const l0=Math.hypot(...e0),l1=Math.hypot(...e1);let q=p;if(l1>l0)q=[p[1],p[2],p[3],p[0]];
@@ -477,6 +478,23 @@ for(const a of D.a){if(a.k!=='water')continue;let mx=0,mz=0;const n=a.p.length/2
  for(let i=0;i<a.p.length;i+=2){const ax=a.p[i],az=a.p[i+1],bx=a.p[(i+2)%a.p.length],bz=a.p[(i+3)%a.p.length],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;const ux=(bx-ax)/L,uz=(bz-az)/L,nx=uz,nz=-ux;
   for(let t=0;t<L;t+=4){const t1=Math.min(L,t+4),px=ax+ux*(t+t1)/2,pz=az+uz*(t+t1)/2;if(coastDist(px,pz)<25)continue;let onRoad=false;roadGrid.near(px,pz,14,r=>{if(!onRoad&&!r.foot&&segDist(px,pz,r.ax,r.az,r.bx,r.bz)<r.w/2+1.5)onRoad=true});if(onRoad)continue;
    railQuad(LATER,ax,az,ux,uz,nx,nz,t,t1,0,.05,1.15);slab(LATE,ax,az,ux,uz,nx,nz,t,t1,-.2,.2,0,.35,KERB,true,false)}}}
+// water: the sea-side basins stay flat; inland streams (Karsak deresi) sit in a sunken bed with grass banks
+{const maskM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilZPass:THREE.ReplaceStencilOp});
+ const creekM=new THREE.MeshStandardMaterial({color:0x4d6a52,roughness:.2,metalness:.15,normalMap:waterN,normalScale:new THREE.Vector2(.3,.3)});
+ const bankG=new Geo(),wallG=new Geo(),GR=new THREE.Color('#ffffff'),ST=new THREE.Color('#9b968b');
+ for(const a of waterAreas){let mx=0,mz=0;const n=a.p.length/2;for(let i=0;i<a.p.length;i+=2){mx+=a.p[i];mz+=a.p[i+1]}mx/=n;mz/=n;
+  if(coastDist(mx,mz)<60){const m=new THREE.Mesh(polyGeo(a.p,0.035,6),waterM);m.receiveShadow=true;scene.add(m);continue}
+  const mk=new THREE.Mesh(polyGeo(a.p,0.0,6),maskM);mk.renderOrder=-10;mk.frustumCulled=false;scene.add(mk);
+  const w=new THREE.Mesh(polyGeo(a.p,-1.55,6),creekM);w.receiveShadow=true;scene.add(w);
+  for(let i=0;i<a.p.length;i+=2){const ax=a.p[i],az=a.p[i+1],bx=a.p[(i+2)%a.p.length],bz=a.p[(i+3)%a.p.length],L=Math.hypot(bx-ax,bz-az);if(L<.3)continue;const ux=(bx-ax)/L,uz=(bz-az)/L;let nx=uz,nz=-ux;if(!inPoly((ax+bx)/2+nx*.6,(az+bz)/2+nz*.6,a.p)){nx=-nx;nz=-nz}
+   const bw=1.15,P=(t,d,y)=>[ax+ux*t+nx*d,y,az+uz*t+nz*d];
+   // low stone kerb face at the top, grass slope down to the water, a stone toe at the waterline
+   const q=(G,p0,p1,p2,p3,col,sc)=>{const e=Math.hypot(p1[0]-p0[0],p1[2]-p0[2])/sc;const i0=G.v(...p0,0,1,0,0,0,col),i1=G.v(...p1,0,1,0,e,0,col),i2=G.v(...p2,0,1,0,e,1,col),i3=G.v(...p3,0,1,0,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};
+   q(wallG,P(0,0,-.35),P(L,0,-.35),P(L,0,0),P(0,0,0),ST,2);
+   q(bankG,P(0,0,-.35),P(L,0,-.35),P(L,bw,-1.35),P(0,bw,-1.35),GR,3);
+   q(wallG,P(0,bw,-1.35),P(L,bw,-1.35),P(L,bw+.25,-1.7),P(0,bw+.25,-1.7),ST,2)}}
+ const bm=bankG.mesh(new THREE.MeshStandardMaterial({map:grassT,vertexColors:true,roughness:1,side:THREE.DoubleSide}),scene,false);if(bm)bm.receiveShadow=true;
+ const wm=wallG.mesh(new THREE.MeshStandardMaterial({map:paverT,vertexColors:true,roughness:.9,side:THREE.DoubleSide}),scene,false);if(wm)wm.receiveShadow=true}
 LATE.mesh(M.balc,scene,true);LATER.mesh(M.railA,scene,false);
 const PARK_MAX=mobile?170:320,PARK_R=mobile?170:220;
 const parkMeshes=(()=>{const out=[];for(const kind of['sedan2','hatch','suv','old']){const G=vgeo(kind),P=PROFILES[kind];const wg=new THREE.BoxGeometry(P.W-.06,P.r*2,P.L*.74);wg.translate(0,P.r,(P.wb[0]+P.wb[1])/2);
