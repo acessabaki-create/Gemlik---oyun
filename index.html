@@ -90,7 +90,7 @@ const SKYHDR={w:128,h:64,env:'bzAfMl81ADyHMDQyajUAPJYwRDJ1NQA8rTBdMoE1ADzJMHwykT
 // real ground height (AWS terrain tiles, SRTM-based), metres above sea
 const TGD=(()=>{const bs=atob(TERR.d),u8=new Uint8Array(bs.length);for(let i=0;i<bs.length;i++)u8[i]=bs.charCodeAt(i);return new Int16Array(u8.buffer)})();
 function TH(x,z){let fx=(x-TERR.x0)/TERR.step,fz=(z-TERR.z0)/TERR.step;fx=Math.max(0,Math.min(TERR.nx-1.001,fx));fz=Math.max(0,Math.min(TERR.nz-1.001,fz));const i=fx|0,j=fz|0,a=fx-i,b=fz-j,n=TERR.nx,k=j*n+i;return((TGD[k]*(1-a)+TGD[k+1]*a)*(1-b)+(TGD[k+n]*(1-a)+TGD[k+n+1]*a)*b)*.1}
-let GH=null;
+let GH=null;window.__TH=TH;
 // ---------- sky, sun, fog
 const SU=(SKYHDR.sunU-.5)*Math.PI*2,SE=THREE.MathUtils.degToRad(SKYHDR.sunEl);const sunDir=new THREE.Vector3(Math.cos(SU)*Math.cos(SE),Math.sin(SE),Math.sin(SU)*Math.cos(SE));
 // sky photo (Poly Haven, CC0): small HDR for light and reflections, JPEG for the visible sky
@@ -143,7 +143,7 @@ const facadeD=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);phot
 // ground-floor shops: 12 storefronts in one 4x3 atlas, one per 4.5 m bay
 const SHOPNAMES=[['ECZANE','#1f8f4e'],['FIRIN','#b0482a'],['MARKET','#d0312d'],['KUAFÖR','#2f2f2f'],['EMLAK','#6b3f8f'],['LOKANTA','#d42b2b'],['BAKLAVA','#a3326b'],['BÜFE','#1b5f80'],['KASAP','#8a1c1c'],['ZEYTİN EVİ','#5d7a2a'],['BALIKÇI','#1f5fa0'],['KAFE','#6d4c2f']];
 const shopAtlas=ctex(1024,768,(g)=>{SHOPNAMES.forEach(([nm,col],i)=>{const ox=(i%4)*256,oy=Math.floor(i/4)*256,w=256,h=256;g.save();g.translate(ox,oy);g.fillStyle='#e6e1d8';g.fillRect(0,0,w,h);speckle(g,w,h,1500,.05);
- const white=i%3===0||nm==='LOKANTA'||nm==='KASAP';g.fillStyle=white?'#f7f5f0':col;g.fillRect(0,0,w,92);g.fillStyle=white?col:'#fff';g.font='900 44px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';let fs=44;while(g.measureText(nm).width>w-16&&fs>24){fs-=2;g.font=`900 ${fs}px Figtree, system-ui, sans-serif`}g.fillText(nm,w/2,48);g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,88,w,4);
+ const white=i%3===0||nm==='LOKANTA'||nm==='KASAP';g.fillStyle=white?'#f7f5f0':col;g.fillRect(0,0,w,92);g.fillStyle=white?col:'#fff';g.font='900 44px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';let fs=44;while(g.measureText(nm).width>w-16&&fs>24){fs-=2;g.font=`900 ${fs}px Figtree, system-ui, sans-serif`}/* name left blank until confirmed on street imagery */g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,88,w,4);
  const gr=g.createLinearGradient(0,100,0,h);gr.addColorStop(0,'#6d7780');gr.addColorStop(1,'#2f373e');g.fillStyle=gr;g.fillRect(8,100,w-16,h-108);
  g.fillStyle='rgba(255,226,170,.32)';for(let k=0;k<4;k++)g.fillRect(22+k*58,122,34,80);g.fillStyle='#9aa2a8';g.fillRect(w/2-3,100,6,h-108);g.fillStyle='rgba(255,255,255,.14)';g.fillRect(8,100,w-16,10);
  if(i===4||i===9){g.fillStyle='#a9adb0';g.fillRect(8,100,w-16,h-108);g.fillStyle='rgba(0,0,0,.2)';for(let y=104;y<h-8;y+=6)g.fillRect(8,y,w-16,2);g.fillStyle='rgba(60,60,60,.35)';g.fillRect(8,h-14,w-16,6)}g.restore()})});
@@ -255,7 +255,11 @@ const densAt=(x,z)=>{let n=0;const gx=Math.floor(x/60),gz=Math.floor(z/60);for(l
 const coastG=new Grid(100);for(const c of D.coast)for(let i=0;i<c.length-2;i+=2)coastG.add(c[i],c[i+1],c[i+2],c[i+3],[c[i],c[i+1],c[i+2],c[i+3]]);
 const coastDist=(x,z)=>{let d=1e9;coastG.near(x,z,200,s=>{d=Math.min(d,segDist(x,z,s[0],s[1],s[2],s[3]))});return d};
 let realH=0,estH=0;
-function estLevels(b,A,mx,mz){if(b.h>0){realH++;return b.h}estH++;if(b.t==='g')return 1;
+// storeys counted on Street View (Jul 2022), street by street; [from x, to x, side (+1 east / -1 west), storeys]
+const SVCOUNT={'Debboy Caddesi':[[60,140,1,5],[140,166,1,4],[166,200,1,5],[125,200,-1,5]]};const SVCOL={'Debboy Caddesi':['#e9e6df','#e4e1da','#cfccc5','#dccbb0','#d9ab9c','#a89c8a']};
+const SVROADS=(()=>{const o=[];for(const r of D.r){const nm=D.names[r.n];if(nm&&SVCOUNT[nm])o.push({nm,p:r.p})}return o})();let svN=0;
+function svHit(mx,mz){for(const R of SVROADS){const p=R.p;for(let i=0;i<p.length-2;i+=2){const ax=p[i],az=p[i+1],bx=p[i+2],bz=p[i+3],d=segDist(mx,mz,ax,az,bx,bz);if(d<16){const side=Math.sign((bx-ax)*(mz-az)-(bz-az)*(mx-ax));for(const e of SVCOUNT[R.nm])if(mx>=e[0]&&mx<e[1]&&side===e[2])return{lv:e[3],nm:R.nm}}}}return null}
+function estLevels(b,A,mx,mz){if(b.h>0){realH++;return b.h}{const sv=A>60&&svHit(mx,mz);if(sv){svN++;return sv.lv}}estH++;if(b.t==='g')return 1;
  const dC=Math.hypot(mx,mz),dn=densAt(mx,mz),cd=coastDist(mx,mz),r=hash(mx*1.7,mz*2.3);
  let lv=dC<600?5:dC<1200?4.5:dC<2000?4:dC<3200?3:2.2;
  if(dn>45)lv+=1;else if(dn<12)lv-=1.3;
@@ -274,8 +278,8 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
 const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
  const isDense=densAt(mx,mz)>25;
  const mosq=b.k==='m'&&!/cemevi/i.test(D.names[b.n]||'');if(mosq){H=A>700?14:A>250?10:7.5;lv=1}
- const rv=hash(mz*3.1,mx*1.3);const fv=mosq?'wallsM':ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
- const col=mosq?new THREE.Color(/Balık Pazarı/.test(D.names[b.n]||'')?'#f0c2b0':'#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
+ const rv=hash(mz*3.1,mx*1.3);const svc=(!ind&&!mosq&&A>60)?svHit(mx,mz):null;const fv=mosq?'wallsM':svc?(rv<.55?'wallsC':'wallsD'):ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
+ const col=svc?new THREE.Color(SVCOL[svc.nm][Math.floor(hash(mx*.7,mz*1.9)*SVCOL[svc.nm].length)]):mosq?new THREE.Color(/Balık Pazarı/.test(D.names[b.n]||'')?'#f0c2b0':'#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
  const WG=C[fv];let acc=0;
  const hip=!ind&&b.k!=='m'&&p.length===4&&A<700&&lv<=5&&hash(mx,mz)<(lv<=2?.85:fv==='wallsC'?.2:.68);
  const balcK=(!ind&&b.k!=='m'&&b.k!=='pub'&&lv>=3&&fv!=='wallsB'&&A>60)?(fv==='wallsC'?'C':fv==='wallsD'?'D':'A'):null;
@@ -445,7 +449,7 @@ function bobBoats(t){for(const b of boats){const o=dynO2;b.pos.forEach((q,i)=>{o
 const dynO2=new THREE.Object3D();
 
 // ---------- real shop and pharmacy names from OpenStreetMap, on the nearest facade
-{const list=[];for(const p of D.poi){if(p.n<0)continue;let best=22,e=null;edgeGrid.near(p.x,p.z,22,q=>{const d=segDist(p.x,p.z,q.ax,q.az,q.bx,q.bz);if(d<best){best=d;e=q}});if(e&&list.length<64)list.push({p,e})}
+{const list=[];for(const p of D.poi){if(p.n<0)continue;let best=22,e=null;edgeGrid.near(p.x,p.z,22,q=>{const d=segDist(p.x,p.z,q.ax,q.az,q.bx,q.bz);if(d<best){best=d;e=q}});if(e&&list.length<64)list.push({p,e})}window.__signN=list.length;
  const COL={pharmacy:'#c62828',cafe:'#6d4c2f',restaurant:'#8a3b12',jewelry:'#a07818',butcher:'#7a1f1f',hotel:'#1f3f7a',supermarket:'#d0312d',convenience:'#d0312d',bank:'#1b5e20',dentist:'#24677a',clinic:'#24677a',public_bath:'#5b4636',fast_food:'#b0482a'};
  const atlas=ctex(1024,2048,(g)=>{list.forEach(({p},i)=>{const ox=(i%2)*512,oy=Math.floor(i/2)*64;const nm=D.names[p.n];g.fillStyle=COL[p.k]||'#1f5f7a';g.fillRect(ox,oy,512,64);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(ox,oy,512,4);
    if(p.k==='pharmacy'){g.fillStyle='#fff';g.fillRect(ox+8,oy+8,48,48);g.fillStyle='#c62828';g.font='900 42px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('E',ox+32,oy+34)}
@@ -770,7 +774,7 @@ function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.
  if((fr++&3)===0){drawMap();const st=streetAt(S.x,S.z);if(st!==lastStreet){lastStreet=st;$('street').firstChild.nodeValue=st||'Gemlik'}}
  snapT+=dt;if(snapT>2){snapT=0;snap()}
  renderer.render(scene,camera)}
-function boot(d){if(d&&typeof d.x==='number'){Object.assign(S,{x:d.x,z:d.z,h:d.h,cam:d.cam|0});if(d.mode==='bike'){S.mode='car';toggle()}}place();updateCam(0,true);cull();respawnAll();loop();window.__ready=true;window.__dbg={renderer,scene,S,realH,estH,chunks,camera,pathHit:(ax,az,bx,bz)=>{let best=null;const x0=Math.floor(Math.min(ax,bx)/CELL),x1=Math.floor(Math.max(ax,bx)/CELL),z0=Math.floor(Math.min(az,bz)/CELL),z1=Math.floor(Math.max(az,bz)/CELL);const dx=bx-ax,dz=bz-az;for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const L=grid.get(gx+','+gz);if(!L)continue;for(const s of L){const ex=s[2]-s[0],ez=s[3]-s[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=((s[0]-ax)*ez-(s[1]-az)*ex)/den,u=((s[0]-ax)*dz-(s[1]-az)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1&&(!best||t<best[0]))best=[+(t*Math.hypot(dx,dz)).toFixed(1),s[4]||'bina/agac/araba']}}return best},snapCam:()=>{updateCam(0,true);cull();refreshNear(S.x,S.z)}}}
+function boot(d){if(d&&typeof d.x==='number'){Object.assign(S,{x:d.x,z:d.z,h:d.h,cam:d.cam|0});if(d.mode==='bike'){S.mode='car';toggle()}}place();updateCam(0,true);cull();respawnAll();loop();window.__ready=true;window.__dbg={svN:()=>svN,estN:()=>estH,realN:()=>realH,renderer,scene,S,realH,estH,chunks,camera,pathHit:(ax,az,bx,bz)=>{let best=null;const x0=Math.floor(Math.min(ax,bx)/CELL),x1=Math.floor(Math.max(ax,bx)/CELL),z0=Math.floor(Math.min(az,bz)/CELL),z1=Math.floor(Math.max(az,bz)/CELL);const dx=bx-ax,dz=bz-az;for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const L=grid.get(gx+','+gz);if(!L)continue;for(const s of L){const ex=s[2]-s[0],ez=s[3]-s[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=((s[0]-ax)*ez-(s[1]-az)*ex)/den,u=((s[0]-ax)*dz-(s[1]-az)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1&&(!best||t<best[0]))best=[+(t*Math.hypot(dx,dz)).toFixed(1),s[4]||'bina/agac/araba']}}return best},snapCam:()=>{updateCam(0,true);cull();refreshNear(S.x,S.z)}}}
 $('load').textContent='Hazır.';
 $('go').onclick=()=>{started=true;$('start').style.display='none';canvas.focus();flash(lastStreet||'Gemlik')};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});

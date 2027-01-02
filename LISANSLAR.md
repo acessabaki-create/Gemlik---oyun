@@ -17,3 +17,6 @@
 
 Araç modellerinin lisansı Objaverse meta verisinde (license: "by" = Creative Commons Attribution) yazıyor. Atıf oyun ekranının altındaki yazıda.
 Google Sokak Görünümü yalnızca gözle karşılaştırma için açıldı; oyunda ve dosyalarda Google görüntüsü yok.
+
+- Yükseklik verisi: AWS Terrain Tiles (Mapzen terrarium, SRTM tabanlı; kaynaklar ve atıf: https://github.com/tilezen/joerd/blob/master/docs/attribution.md). Oyunda yalnızca sayısal yükseklik ızgarası olarak kullanılır.
+- Kat sayıları ve renkler: Debboy Caddesi binaları Google Street View (Temmuz 2022) görüntülerine bakılarak sayıldı; Google görüntüsü oyuna veya dosyalara kopyalanmadı.
