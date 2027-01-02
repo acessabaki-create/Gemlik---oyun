@@ -115,7 +115,8 @@ const facadeT=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);spec
  g.fillStyle='rgba(40,46,52,.85)';g.fillRect(0,h-48,w,4);for(let i=6;i<w;i+=14)g.fillRect(i,h-48,3,34);
 });
 // older low house: tall window with wooden shutters
-const facadeB=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);speckle(g,w,h,5000,.08);g.fillStyle='rgba(0,0,0,.08)';g.fillRect(0,0,w,10);
+function grime(g,w,h,a){for(let i=0;i<14;i++){const x=R()*w,ww=6+R()*26,y0=R()*h*.5,gr=g.createLinearGradient(0,y0,0,h);gr.addColorStop(0,'rgba(60,50,40,0)');gr.addColorStop(1,`rgba(60,50,40,${a*(.4+R()*.6)})`);g.fillStyle=gr;g.fillRect(x,y0,ww,h-y0)}const b=g.createLinearGradient(0,h*.8,0,h);b.addColorStop(0,'rgba(50,45,40,0)');b.addColorStop(1,`rgba(50,45,40,${a})`);g.fillStyle=b;g.fillRect(0,h*.8,w,h*.2)}
+const facadeB=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);speckle(g,w,h,5000,.08);grime(g,w,h,.16);g.fillStyle='rgba(0,0,0,.08)';g.fillRect(0,0,w,10);
  const x=92,y=46,ww=72,wh=136;g.fillStyle='#e9e6df';g.fillRect(x-10,y-10,ww+20,wh+20);const gr=g.createLinearGradient(0,y,0,y+wh);gr.addColorStop(0,'#6f8596');gr.addColorStop(1,'#25303a');g.fillStyle=gr;g.fillRect(x,y,ww,wh);
  g.fillStyle='#efefef';g.fillRect(x+ww/2-3,y,6,wh);g.fillRect(x,y+wh*.45,ww,5);g.fillStyle='#4b5a3a';g.fillRect(x-44,y,36,wh);g.fillRect(x+ww+8,y,36,wh);g.fillStyle='rgba(0,0,0,.22)';for(let k=0;k<wh;k+=9){g.fillRect(x-44,y+k,36,2);g.fillRect(x+ww+8,y+k,36,2)}
  g.fillStyle='#d6d1c6';g.fillRect(x-16,y+wh+10,ww+32,9)});
@@ -182,13 +183,13 @@ function ribbon(G,pts,w,y,vScale){let acc=0;for(let i=0;i<pts.length-2;i+=2){con
 function dashes(G,pts,y){let acc=0;for(let i=0;i<pts.length-2;i+=2){const ax=pts[i],az=pts[i+1],bx=pts[i+2],bz=pts[i+3];const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<.01)continue;const nx=-dz/L*.09,nz=dx/L*.09;
  const va=(Math.abs(dx)>Math.abs(dz)?ax:az)/9,vb=(Math.abs(dx)>Math.abs(dz)?bx:bz)/9;const a=G.v(ax+nx,y,az+nz,0,1,0,0,va,WHITE),b=G.v(ax-nx,y,az-nz,0,1,0,1,va,WHITE),c=G.v(bx-nx,y,bz-nz,0,1,0,1,vb,WHITE),d=G.v(bx+nx,y,bz+nz,0,1,0,0,vb,WHITE);G.tri(a,c,b);G.tri(a,d,c);acc+=L}}
 function disc(G,x,z,r,y,sc){const c=G.v(x,y,z,0,1,0,x/sc,z/sc,WHITE);const n=8;const ids=[];for(let k=0;k<=n;k++){const t=k/n*Math.PI*2,px=x+Math.cos(t)*r,pz=z+Math.sin(t)*r;ids.push(G.v(px,y,pz,0,1,0,px/sc,pz/sc,WHITE))}for(let k=0;k<n;k++)G.tri(c,ids[k+1],ids[k])}
-const KERB=new THREE.Color('#c9c4ba');const MAJOR=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link']);
+const KERB=new THREE.Color('#c9c4ba'),REDBAND=new THREE.Color('#a9705a'),ROOFGREY=new THREE.Color('#9da1a3');const MAJOR=new Set(['motorway','trunk','primary','secondary','tertiary','motorway_link','trunk_link','primary_link','secondary_link','tertiary_link']);
 const roadSegs=[],roadGrid=new Grid(50),majorGrid=new Grid(50);
 for(const r of D.r){const foot=r.w<3.5&&r.t!=='service';const side=(foot||r.t==='track'||r.t==='motorway'||r.t==='trunk'||r.b)?0:3.6;
  for(let i=0;i<r.p.length-2;i+=2){const s={ax:r.p[i],az:r.p[i+1],bx:r.p[i+2],bz:r.p[i+3],n:r.n,w:r.w,t:r.t,foot,o:r.o,r};roadSegs.push(s);roadGrid.add(s.ax,s.az,s.bx,s.bz,s);if(MAJOR.has(r.t))majorGrid.add(s.ax,s.az,s.bx,s.bz,s);
   const SL=Math.hypot(s.bx-s.ax,s.bz-s.az),np=Math.max(1,Math.ceil(SL/40));const ca=chunk(s.ax,s.az),cb=chunk(s.bx,s.bz);
   for(let j=0;j<np;j++){const x0=s.ax+(s.bx-s.ax)*j/np,z0=s.az+(s.bz-s.az)*j/np,x1=s.ax+(s.bx-s.ax)*(j+1)/np,z1=s.az+(s.bz-s.az)*(j+1)/np;const c=chunk((x0+x1)/2,(z0+z1)/2),seg=[x0,z0,x1,z1];
-   if(side||foot)ribbon(c.walk,seg,r.w+side,0.05,2.5);if(side&&!foot&&Math.hypot(x0,z0)<1100){const ux=(s.bx-s.ax)/SL,uz=(s.bz-s.az)/SL,ta=Math.max(0,(j===0?Math.min(7,SL*.3):0)),tb=Math.hypot(x1-x0,z1-z0)-(j===np-1?Math.min(7,SL*.3):0);if(tb-ta>2)for(const sg of[1,-1]){const nx=-uz*sg,nz=ux*sg;slab(c.balc,x0,z0,ux,uz,nx,nz,ta,tb,r.w/2-.05,r.w/2+.22,0,.2,KERB,true,false)}}if(!foot)ribbon(c.road,seg,r.w,0.08,7);if(!foot&&MAJOR.has(r.t)&&r.w>=9)dashes(c.dash,seg,0.095)}
+   if(side||foot)ribbon(c.walk,seg,r.w+side,0.05,2.5);if(side&&!foot&&Math.hypot(x0,z0)<1100){const ux=(s.bx-s.ax)/SL,uz=(s.bz-s.az)/SL,ta=Math.max(0,(j===0?Math.min(7,SL*.3):0)),tb=Math.hypot(x1-x0,z1-z0)-(j===np-1?Math.min(7,SL*.3):0);if(tb-ta>2)for(const sg of[1,-1]){const nx=-uz*sg,nz=ux*sg;slab(c.balc,x0,z0,ux,uz,nx,nz,ta,tb,r.w/2-.05,r.w/2+.22,0,.2,KERB,true,false);slab(c.balc,x0,z0,ux,uz,nx,nz,ta,tb,r.w/2+.22,r.w/2+.62,0,.065,REDBAND,true,false)}}if(!foot)ribbon(c.road,seg,r.w,0.08,7);if(!foot&&MAJOR.has(r.t)&&r.w>=9)dashes(c.dash,seg,0.095)}
   if(side||foot){const w=r.w+side;disc(ca.walk,s.ax,s.az,w/2,0.05,2.5);if(i===r.p.length-4)disc(cb.walk,s.bx,s.bz,w/2,0.05,2.5)}
   if(!foot){disc(ca.road,s.ax,s.az,r.w/2,0.08,7);if(i===r.p.length-4)disc(cb.road,s.bx,s.bz,r.w/2,0.08,7)}}}
 // zebra crossings a few metres back from junctions
@@ -265,6 +266,21 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
   if(cd){const ux=dx/L,uz=dz/L,G=C.balc,P=(t,d,y)=>[a[0]+ux*t+nx*d,y,a[1]+uz*t+nz*d];const q=(p0,p1,p2,p3,n)=>{const i0=G.v(...p0,...n,0,0,col),i1=G.v(...p1,...n,1,0,col),i2=G.v(...p2,...n,1,1,col),i3=G.v(...p3,...n,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};
    q(P(0,0,yc),P(L,0,yc),P(L,cd,yc),P(0,cd,yc),[0,-1,0]);q(P(0,cd,H),P(L,cd,H),P(L,0,H),P(0,0,H),[0,1,0]);
    q(P(0,0,yc),P(0,cd,yc),P(0,cd,H),P(0,0,H),[-ux,0,-uz]);q(P(L,cd,yc),P(L,0,yc),P(L,0,H),P(L,cd,H),[ux,0,uz])}
+  // closed bay windows (cumba) on some cantilevered fronts, as on Orhangazi Cd.
+  if(cd&&lv>=3&&L>=7&&hash(c[0]*.9,a[1]*1.7)<.45){const ux=dx/L,uz=dz/L,nb=Math.max(1,Math.floor(L/8)),bw=2.6,bd=.75;
+   for(let k=0;k<nb;k++){const tm=L*(k+.5)/nb,t0=tm-bw/2,t1=tm+bw/2;for(let f=1;f<lv;f++){const yb=yc+(f-1)*3+.15,yt=yb+2.7;if(yt>H-.2)break;
+    slab(C.balc,a[0],a[1],ux,uz,nx,nz,t0,t1,cd,cd+bd,yb,yt,col,true,true);
+    const o=cd+bd+.01,P=(t,y)=>[a[0]+ux*t+nx*o,y,a[1]+uz*t+nz*o],uu=(acc+t0)/bay;const i0=WG.v(...P(t0,yb),nx,0,nz,uu,(yb-y0)/fl,col),i1=WG.v(...P(t1,yb),nx,0,nz,uu+bw/bay,(yb-y0)/fl,col),i2=WG.v(...P(t1,yt),nx,0,nz,uu+bw/bay,(yt-y0)/fl,col),i3=WG.v(...P(t0,yt),nx,0,nz,uu,(yt-y0)/fl,col);WG.tri(i0,i2,i1);WG.tri(i0,i3,i2)}}}
+  // neighbouring buildings in a row rarely share a height: lift some pieces by one or two floors
+  if(!ind&&!mosq&&lv>=3&&np>1&&A>250&&street){const ux=dx/L,uz=dz/L,D=Math.min(9,Math.sqrt(A)*.35);
+   for(let k=1;k<np;k++){const r=hash(a[0]+k*5.3,a[1]+k*2.9);if(r>.5)continue;const dh=r<.2?6:3,t0=L*k/np,t1=L*(k+1)/np,pc=PAL[Math.floor(hash(a[0]+k*7.1,a[1]-k*3.3)*PAL.length)];
+    const P=(t,d,y)=>[a[0]+ux*t+nx*d,y,a[1]+uz*t+nz*d],ua=(acc+t0)/bay,ub=(acc+t1)/bay,o=cd;
+    const wq=(p0,p1,p2,p3,va,vb,n,u0,u1)=>{const i0=WG.v(...p0,...n,u0,va,pc),i1=WG.v(...p1,...n,u1,va,pc),i2=WG.v(...p2,...n,u1,vb,pc),i3=WG.v(...p3,...n,u0,vb,pc);WG.tri(i0,i2,i1);WG.tri(i0,i3,i2)};
+    wq(P(t0,o,H),P(t1,o,H),P(t1,o,H+dh),P(t0,o,H+dh),vv,vv+dh/fl,[nx,0,nz],ua,ub);
+    wq(P(t1,-D,H),P(t0,-D,H),P(t0,-D,H+dh),P(t1,-D,H+dh),vv,vv+dh/fl,[-nx,0,-nz],ua,ub);
+    wq(P(t0,-D,H),P(t0,o,H),P(t0,o,H+dh),P(t0,-D,H+dh),vv,vv+dh/fl,[-ux,0,-uz],0,(D+o)/bay);
+    wq(P(t1,o,H),P(t1,-D,H),P(t1,-D,H+dh),P(t1,o,H+dh),vv,vv+dh/fl,[ux,0,uz],0,(D+o)/bay);
+    slab(C.roofs,a[0],a[1],ux,uz,nx,nz,t0,t1,-D,o,H+dh-.01,H+dh,ROOFGREY,true,false)}}
   if(balcK&&L>=5){const A0=[a[0]+nx*cd,a[1]+nz*cd];
    if(street){const ux=dx/L,uz=dz/L,t0=.5,t1=L-.5,dep=balcK==='C'?1.25:1.1,bc=BALC_C[Math.floor(rv*3)];
     const awnOn=hash(a[1],c[0])<.45,ac=AWNC[Math.floor(hash(c[0],a[1])*AWNC.length)];
@@ -289,7 +305,7 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
 }
 const zebraT=ctex(64,16,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#f4f1e6';g.fillRect(0,0,w*.55,h)});
 // older block with coloured bands at each floor line (Kuvayi Milliye style)
-const facadeE=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);speckle(g,w,h,3000,.06);g.fillStyle='rgba(150,72,58,.42)';g.fillRect(0,0,w,26);g.fillStyle='rgba(120,110,100,.25)';g.fillRect(0,26,w,4);
+const facadeE=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);speckle(g,w,h,3000,.06);grime(g,w,h,.12);g.fillStyle='rgba(150,72,58,.42)';g.fillRect(0,0,w,26);g.fillStyle='rgba(120,110,100,.25)';g.fillRect(0,26,w,4);
  for(const x of[40,150]){g.fillStyle='#f6f6f4';g.fillRect(x-6,58,78,124);const gr=g.createLinearGradient(0,64,0,176);gr.addColorStop(0,'#8ca2b3');gr.addColorStop(1,'#2a3440');g.fillStyle=gr;g.fillRect(x,64,66,112);g.fillStyle='#f6f6f4';g.fillRect(x+30,64,5,112);g.fillRect(x,112,66,4);g.fillStyle='rgba(0,0,0,.2)';g.fillRect(x-8,182,82,5)}
  g.fillStyle='#e6e6e3';g.fillRect(112,150,26,22);g.fillStyle='#a4a4a2';for(let i=0;i<3;i++)g.fillRect(115+i*8,154,4,14)});
 const facadeM=ctex(128,256,(g,w,h)=>{g.fillStyle='#ece5d6';g.fillRect(0,0,w,h);g.strokeStyle='rgba(120,105,85,.18)';g.lineWidth=1;for(let y=0;y<h;y+=10){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();const o=(y/10)%2?0:16;for(let x=o;x<w;x+=32){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+10);g.stroke()}}
