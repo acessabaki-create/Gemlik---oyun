@@ -74,7 +74,7 @@ import {Sky} from 'three/addons/objects/Sky.js';
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 {
 const $=i=>document.getElementById(i);
-const D=window.GEMLIK;
+const D=window.GEMLIK;{const k=D.names.indexOf("Kuvayi Milliye Bulvarı");for(const r of D.r)if(r.n===k&&r.p[0]<900)r.w=8}  // Street View: one lane plus parking on each side of the stream
 const mobile=matchMedia('(pointer:coarse)').matches;
 const VIS=mobile?505:950;            // draw distance for town blocks
 const canvas=$('c');
@@ -143,7 +143,7 @@ const facadeD=ctex(256,240,(g,w,h)=>{g.fillStyle='#fff';g.fillRect(0,0,w,h);phot
 // ground-floor shops: 12 storefronts in one 4x3 atlas, one per 4.5 m bay
 const SHOPNAMES=[['ECZANE','#1f8f4e'],['FIRIN','#b0482a'],['MARKET','#d0312d'],['KUAFÖR','#2f2f2f'],['EMLAK','#6b3f8f'],['LOKANTA','#d42b2b'],['BAKLAVA','#a3326b'],['BÜFE','#1b5f80'],['KASAP','#8a1c1c'],['ZEYTİN EVİ','#5d7a2a'],['BALIKÇI','#1f5fa0'],['KAFE','#6d4c2f']];
 const shopAtlas=ctex(1024,768,(g)=>{SHOPNAMES.forEach(([nm,col],i)=>{const ox=(i%4)*256,oy=Math.floor(i/4)*256,w=256,h=256;g.save();g.translate(ox,oy);g.fillStyle='#e6e1d8';g.fillRect(0,0,w,h);speckle(g,w,h,1500,.05);
- const white=i%3===0||nm==='LOKANTA'||nm==='KASAP';g.fillStyle=white?'#f7f5f0':col;g.fillRect(0,0,w,92);g.fillStyle=white?col:'#fff';g.font='900 44px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';let fs=44;while(g.measureText(nm).width>w-16&&fs>24){fs-=2;g.font=`900 ${fs}px Figtree, system-ui, sans-serif`}/* name left blank until confirmed on street imagery */g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,88,w,4);
+ const white=true; // unconfirmed shops: plain light fascia, no nameg.fillStyle=white?'#f7f5f0':col;g.fillRect(0,0,w,92);g.fillStyle=white?col:'#fff';g.font='900 44px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';let fs=44;while(g.measureText(nm).width>w-16&&fs>24){fs-=2;g.font=`900 ${fs}px Figtree, system-ui, sans-serif`}/* name left blank until confirmed on street imagery */g.fillStyle='rgba(0,0,0,.25)';g.fillRect(0,88,w,4);
  const gr=g.createLinearGradient(0,100,0,h);gr.addColorStop(0,'#6d7780');gr.addColorStop(1,'#2f373e');g.fillStyle=gr;g.fillRect(8,100,w-16,h-108);
  g.fillStyle='rgba(255,226,170,.32)';for(let k=0;k<4;k++)g.fillRect(22+k*58,122,34,80);g.fillStyle='#9aa2a8';g.fillRect(w/2-3,100,6,h-108);g.fillStyle='rgba(255,255,255,.14)';g.fillRect(8,100,w-16,10);
  if(i===4||i===9){g.fillStyle='#a9adb0';g.fillRect(8,100,w-16,h-108);g.fillStyle='rgba(0,0,0,.2)';for(let y=104;y<h-8;y+=6)g.fillRect(8,y,w-16,2);g.fillStyle='rgba(60,60,60,.35)';g.fillRect(8,h-14,w-16,6)}g.restore()})});
@@ -194,6 +194,13 @@ const SVCOUNT={'Debboy Caddesi':[[60,140,1,5],[140,166,1,4],[166,200,1,5],[125,2
 const PILOT=['Debboy Caddesi','Kuvayi Milliye Bulvarı'];const PILOTR=(()=>{const o=[];for(const r of D.r){if(PILOT.includes(D.names[r.n]))o.push(r.p)}return o})();
 function nearPilot(x,z,rad){for(const p of PILOTR)for(let i=0;i<p.length-2;i+=2)if(segDist(x,z,p[i],p[i+1],p[i+2],p[i+3])<rad)return true;return false}
 const SVWALK={'Debboy Caddesi':new THREE.Color('#f2a590')};const SVROADS=(()=>{const o=[];for(const r of D.r){const nm=D.names[r.n];if(nm&&SVCOUNT[nm])o.push({nm,p:r.p})}return o})();let svN=0;
+// Kuvayi Milliye Bulvarı (the stream street): fronts on both banks from Street View (Apr 2024) and a visitor photo (Aug 2023)
+const KM_N=[131,50,157,54,184,59,198,61,219,65,225,66,252,70,300,78,343,85,360,88,413,97,430,100,438,101,507,112,533,116,560,118,593,118,605,117,613,116,668,113,724,109],KM_S=[128,75,161,82,179,85,224,92,249,96,263,99,329,110,339,111,417,123,434,125,473,131,486,133,529,140,541,142,551,143,568,143,588,143,595,142,660,139,670,138,692,136,716,134];
+function lineZ(P,x){for(let i=0;i<P.length-2;i+=2)if(x>=P[i]&&x<=P[i+2])return P[i+1]+(P[i+3]-P[i+1])*(x-P[i])/(P[i+2]-P[i]||1);return null}
+const KM_COL={n:['#c9cca8','#c4b8a7','#d8d0c6','#e9e4d8','#cdb9b2'],s:['#ebe4d3','#e6dfcf','#dba795','#ececea','#d9cbb2']};let kmCounted=0,kmExt=0;
+function svBox(mx,mz){if(mx<135||mx>720)return null;const zn=lineZ(KM_N,mx),zs=lineZ(KM_S,mx);let side=null;if(zn!==null&&mz<zn-4&&mz>zn-34)side='n';else if(zs!==null&&mz>zs+4&&mz<zs+34)side='s';if(!side)return null;
+ const blue=side==='n'&&mx>440&&mx<520,counted=blue||(side==='n'&&mx>250&&mx<350)||(side==='s'&&mx>230&&mx<380);
+ return{lv:blue?4:5,counted,side,fv:blue?'wallsC':(hash(mx*.3,mz*.7)<.5?'walls':'wallsD'),col:blue?'#9fb0c6':KM_COL[side][Math.floor(hash(mx*.9,mz*.4)*KM_COL[side].length)]}}
 function svHit(mx,mz,rad=16){for(const R of SVROADS){const p=R.p;for(let i=0;i<p.length-2;i+=2){const ax=p[i],az=p[i+1],bx=p[i+2],bz=p[i+3],d=segDist(mx,mz,ax,az,bx,bz);if(d<rad){const side=Math.sign((bx-ax)*(mz-az)-(bz-az)*(mx-ax));for(const e of SVCOUNT[R.nm])if(mx>=e[0]&&mx<e[1]&&side===e[2])return{lv:e[3],nm:R.nm}}}}return null}
 function ribbon(G,pts,w,y,vScale,col=WHITE){let acc=0;for(let i=0;i<pts.length-2;i+=2){const ax=pts[i],az=pts[i+1],bx=pts[i+2],bz=pts[i+3];const dx=bx-ax,dz=bz-az,L=Math.hypot(dx,dz);if(L<.01)continue;const nx=-dz/L*w/2,nz=dx/L*w/2;
  const a=G.v(ax+nx,y,az+nz,0,1,0,(ax+nx)/vScale,(az+nz)/vScale,col),b=G.v(ax-nx,y,az-nz,0,1,0,(ax-nx)/vScale,(az-nz)/vScale,col),c=G.v(bx-nx,y,bz-nz,0,1,0,(bx-nx)/vScale,(bz-nz)/vScale,col),d=G.v(bx+nx,y,bz+nz,0,1,0,(bx+nx)/vScale,(bz+nz)/vScale,col);
@@ -261,7 +268,7 @@ const densAt=(x,z)=>{let n=0;const gx=Math.floor(x/60),gz=Math.floor(z/60);for(l
 const coastG=new Grid(100);for(const c of D.coast)for(let i=0;i<c.length-2;i+=2)coastG.add(c[i],c[i+1],c[i+2],c[i+3],[c[i],c[i+1],c[i+2],c[i+3]]);
 const coastDist=(x,z)=>{let d=1e9;coastG.near(x,z,200,s=>{d=Math.min(d,segDist(x,z,s[0],s[1],s[2],s[3]))});return d};
 let realH=0,estH=0;
-function estLevels(b,A,mx,mz){if(b.h>0){realH++;return b.h}{const sv=A>60&&svHit(mx,mz);if(sv){svN++;return sv.lv}}estH++;if(b.t==='g')return 1;
+function estLevels(b,A,mx,mz){if(b.h>0){realH++;return b.h}{const bx=A>25&&svBox(mx,mz);if(bx){if(bx.counted)kmCounted++;else kmExt++;return bx.lv}const sv=A>60&&svHit(mx,mz);if(sv){svN++;return sv.lv}}estH++;if(b.t==='g')return 1;
  const dC=Math.hypot(mx,mz),dn=densAt(mx,mz),cd=coastDist(mx,mz),r=hash(mx*1.7,mz*2.3);
  let lv=dC<600?5:dC<1200?4.5:dC<2000?4:dC<3200?3:2.2;
  if(dn>45)lv+=1;else if(dn<12)lv-=1.3;
@@ -280,8 +287,8 @@ for(const b of D.b){let p=[];for(let i=0;i<b.p.length;i+=2)p.push([b.p[i],b.p[i+
 const kord=!ind&&coastDist(mx,mz)<75&&lv>=3;
  const isDense=densAt(mx,mz)>25;
  const mosq=b.k==='m'&&!/cemevi/i.test(D.names[b.n]||'');if(mosq){H=A>700?14:A>250?10:7.5;lv=1}
- const rv=hash(mz*3.1,mx*1.3);const svc=(!ind&&!mosq&&A>60)?svHit(mx,mz,30):null;const fv=mosq?'wallsM':svc?(rv<.55?'wallsC':'wallsD'):ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
- const col=svc?new THREE.Color(SVCOL[svc.nm][Math.floor(hash(mx*.7,mz*1.9)*SVCOL[svc.nm].length)]):mosq?new THREE.Color(/Balık Pazarı/.test(D.names[b.n]||'')?'#f0c2b0':'#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
+ const rv=hash(mz*3.1,mx*1.3);const kmb=(!ind&&!mosq&&A>25)?svBox(mx,mz):null;const svc=(!ind&&!mosq&&A>60&&!kmb)?svHit(mx,mz,30):null;const fv=mosq?'wallsM':kmb?kmb.fv:svc?(rv<.55?'wallsC':'wallsD'):ind?'ind':b.k==='pub'?'wallsC':lv<=2?(rv<.7?'wallsB':'wallsD'):lv<=5?(rv<.3?'walls':rv<.52?'wallsE':rv<.8?'wallsD':'wallsC'):(rv<.55?'wallsC':'walls');
+ const col=kmb?new THREE.Color(kmb.col):svc?new THREE.Color(SVCOL[svc.nm][Math.floor(hash(mx*.7,mz*1.9)*SVCOL[svc.nm].length)]):mosq?new THREE.Color(/Balık Pazarı/.test(D.names[b.n]||'')?'#f0c2b0':'#ffffff'):ind?pick(INDC):fv==='wallsB'?pick(OLDPAL):pick(PAL);const shop=!ind&&b.k!=='m'&&lv>=2&&nearMajor(mx,mz);const GF=shop?3.6:0;
  const WG=C[fv];let acc=0;
  const hip=!ind&&b.k!=='m'&&p.length===4&&A<700&&lv<=5&&hash(mx,mz)<(lv<=2?.85:fv==='wallsC'?.2:.68);
  const balcK=(!ind&&b.k!=='m'&&b.k!=='pub'&&lv>=3&&fv!=='wallsB'&&A>60)?(fv==='wallsC'?'C':fv==='wallsD'?'D':'A'):null;
@@ -451,11 +458,13 @@ function bobBoats(t){for(const b of boats){const o=dynO2;b.pos.forEach((q,i)=>{o
 const dynO2=new THREE.Object3D();
 
 // ---------- real shop and pharmacy names from OpenStreetMap, on the nearest facade
+// shop signs read on Street View (Apr 2024), plain lettering in the sign's own colours
+for(const [nm,x,z,bg,tc] of [['SAREL MOBİLYA',318,71,'#1c1c1c','#ffffff'],['HAZAL PETSHOP',287,70,'#f1c21b','#1a1a1a']]){D.names.push(nm);D.poi.unshift({x,z,n:D.names.length-1,k:'sv',bg,tc})}
 {const list=[];for(const p of D.poi){if(p.n<0)continue;let best=22,e=null;edgeGrid.near(p.x,p.z,22,q=>{const d=segDist(p.x,p.z,q.ax,q.az,q.bx,q.bz);if(d<best){best=d;e=q}});if(e&&list.length<64)list.push({p,e})}window.__signN=list.length;
  const COL={pharmacy:'#c62828',cafe:'#6d4c2f',restaurant:'#8a3b12',jewelry:'#a07818',butcher:'#7a1f1f',hotel:'#1f3f7a',supermarket:'#d0312d',convenience:'#d0312d',bank:'#1b5e20',dentist:'#24677a',clinic:'#24677a',public_bath:'#5b4636',fast_food:'#b0482a'};
- const atlas=ctex(1024,2048,(g)=>{list.forEach(({p},i)=>{const ox=(i%2)*512,oy=Math.floor(i/2)*64;const nm=D.names[p.n];g.fillStyle=COL[p.k]||'#1f5f7a';g.fillRect(ox,oy,512,64);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(ox,oy,512,4);
+ const atlas=ctex(1024,2048,(g)=>{list.forEach(({p},i)=>{const ox=(i%2)*512,oy=Math.floor(i/2)*64;const nm=D.names[p.n];g.fillStyle=p.bg||COL[p.k]||'#1f5f7a';g.fillRect(ox,oy,512,64);g.fillStyle='rgba(255,255,255,.18)';g.fillRect(ox,oy,512,4);
    if(p.k==='pharmacy'){g.fillStyle='#fff';g.fillRect(ox+8,oy+8,48,48);g.fillStyle='#c62828';g.font='900 42px Figtree, system-ui, sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('E',ox+32,oy+34)}
-   g.fillStyle='#fff';g.textAlign='center';g.textBaseline='middle';let fs=38;g.font=`800 ${fs}px Figtree, system-ui, sans-serif`;const tx=nm.toLocaleUpperCase('tr');const avail=p.k==='pharmacy'?430:490;while(g.measureText(tx).width>avail&&fs>18){fs-=2;g.font=`800 ${fs}px Figtree, system-ui, sans-serif`}g.fillText(tx,ox+(p.k==='pharmacy'?290:256),oy+34)})});
+   g.fillStyle=p.tc||'#fff';g.textAlign='center';g.textBaseline='middle';let fs=38;g.font=`800 ${fs}px Figtree, system-ui, sans-serif`;const tx=nm.toLocaleUpperCase('tr');const avail=p.k==='pharmacy'?430:490;while(g.measureText(tx).width>avail&&fs>18){fs-=2;g.font=`800 ${fs}px Figtree, system-ui, sans-serif`}g.fillText(tx,ox+(p.k==='pharmacy'?290:256),oy+34)})});
  atlas.wrapS=atlas.wrapT=THREE.ClampToEdgeWrapping;const G=new Geo();
  list.forEach(({p,e},i)=>{const w=Math.min(e.L-.4,6.5);if(w<2)return;let t=((p.x-e.ax)*(e.bx-e.ax)+(p.z-e.az)*(e.bz-e.az))/(e.L*e.L);t=Math.max(w/2/e.L,Math.min(1-w/2/e.L,t));const ux=(e.bx-e.ax)/e.L,uz=(e.bz-e.az)/e.L;const cx=e.ax+ux*e.L*t+e.nx*.09,cz=e.az+uz*e.L*t+e.nz*.09;
   const u1=(i%2)*.5+.002,u0=u1+.496,v1=1-Math.floor(i/2)*64/2048,v0=v1-64/2048;const y0=2.9,y1=y0+w/8;
@@ -549,27 +558,28 @@ const LATE=new Geo(),LATER=new Geo(),LATER2=new Geo();const parked=[],parkGrid=n
 // iron railing along the banks of the stream (Karsak deresi on Kuvayi Milliye Bulvarı)
 for(const a of D.a){if(a.k!=='water')continue;let mx=0,mz=0;const n=a.p.length/2;for(let i=0;i<a.p.length;i+=2){mx+=a.p[i];mz+=a.p[i+1]}mx/=n;mz/=n;if(coastDist(mx,mz)<60||Math.hypot(mx,mz)>2500)continue;
  for(let i=0;i<a.p.length;i+=2){const ax=a.p[i],az=a.p[i+1],bx=a.p[(i+2)%a.p.length],bz=a.p[(i+3)%a.p.length],L=Math.hypot(bx-ax,bz-az);if(L<1)continue;const ux=(bx-ax)/L,uz=(bz-az)/L,nx=uz,nz=-ux;
-  for(let t=0;t<L;t+=4){const t1=Math.min(L,t+4),px=ax+ux*(t+t1)/2,pz=az+uz*(t+t1)/2;if(coastDist(px,pz)<25)continue;let onRoad=false;roadGrid.near(px,pz,14,r=>{if(!onRoad&&!r.foot&&segDist(px,pz,r.ax,r.az,r.bx,r.bz)<r.w/2+1.5)onRoad=true});if(onRoad)continue;
-   railQuad(LATER2,ax,az,ux,uz,nx,nz,t,t1,0,.05,1.0);slab(LATE,ax,az,ux,uz,nx,nz,t,t1,-.15,.15,0,.12,KERB,true,false);const s0=[ax+ux*t,az+uz*t,ax+ux*t1,az+uz*t1,'w'];segs.push(s0)}}}
+  for(let t=0;t<L;t+=4){const t1=Math.min(L,t+4),px=ax+ux*(t+t1)/2,pz=az+uz*(t+t1)/2;if(coastDist(px,pz)<25)continue;let onRoad=false;roadGrid.near(px,pz,14,r=>{if(!onRoad&&!r.foot&&/primary|secondary|tertiary|residential|unclassified|living/.test(r.t)&&segDist(px,pz,r.ax,r.az,r.bx,r.bz)<r.w/2+.3)onRoad=true});if(onRoad)continue;
+   railQuad(LATER2,ax,az,ux,uz,nx,nz,t,t1,0,.5,1.38);const s0=[ax+ux*t,az+uz*t,ax+ux*t1,az+uz*t1,'w'];segs.push(s0)}}}
 // water: the sea-side basins stay flat; inland streams (Karsak deresi) sit in a sunken bed with grass banks
 {const maskM=new THREE.MeshBasicMaterial({colorWrite:false,depthWrite:false,stencilWrite:true,stencilRef:1,stencilFunc:THREE.AlwaysStencilFunc,stencilZPass:THREE.ReplaceStencilOp});
  const creekN=waterN.clone();creekN.wrapS=creekN.wrapT=THREE.RepeatWrapping;creekN.repeat.set(.35,.35);window.__creekN=creekN;const creekM=new THREE.MeshPhysicalMaterial({color:0x5b6f58,roughness:.04,metalness:0,normalMap:creekN,normalScale:new THREE.Vector2(.55,.55),envMapIntensity:1.3});
- const bankG=new Geo(),wallG=new Geo(),GR=new THREE.Color('#ffffff'),ST=new THREE.Color('#9b968b');
+ const bankG=new Geo(),wallG=new Geo(),pathG=new Geo(),GR=new THREE.Color('#ffffff'),ST=new THREE.Color('#a39d90'),CP=new THREE.Color('#d2cdc2'),PT=new THREE.Color('#e3a690');
  for(const a of waterAreas){let mx=0,mz=0;const n=a.p.length/2;for(let i=0;i<a.p.length;i+=2){mx+=a.p[i];mz+=a.p[i+1]}mx/=n;mz/=n;
   if(coastDist(mx,mz)<60){const m=new THREE.Mesh(polyGeo(a.p,0.035,6,true),waterM);m.userData.th=true;m.receiveShadow=true;scene.add(m);continue}
   const mk=new THREE.Mesh(polyGeo(a.p,0.0,6),maskM);mk.renderOrder=-10;mk.frustumCulled=false;scene.add(mk);
-  const w=new THREE.Mesh(polyGeo(a.p,-.5,6),creekM);w.receiveShadow=true;scene.add(w);
+  const w=new THREE.Mesh(polyGeo(a.p,-1.05,6),creekM);w.receiveShadow=true;scene.add(w);
   for(let i=0;i<a.p.length;i+=2){const ax=a.p[i],az=a.p[i+1],bx=a.p[(i+2)%a.p.length],bz=a.p[(i+3)%a.p.length],L=Math.hypot(bx-ax,bz-az);if(L<.3)continue;const ux=(bx-ax)/L,uz=(bz-az)/L;let nx=uz,nz=-ux;if(!inPoly((ax+bx)/2+nx*.6,(az+bz)/2+nz*.6,a.p)){nx=-nx;nz=-nz}
    const bw=.38,P=(t,d,y)=>[ax+ux*t+nx*d,y,az+uz*t+nz*d];
    // low stone kerb face at the top, grass slope down to the water, a stone toe at the waterline
    const q=(G,p0,p1,p2,p3,col,sc)=>{const e=Math.hypot(p1[0]-p0[0],p1[2]-p0[2])/sc;const i0=G.v(...p0,0,1,0,0,0,col),i1=G.v(...p1,0,1,0,e,0,col),i2=G.v(...p2,0,1,0,e,1,col),i3=G.v(...p3,0,1,0,0,1,col);G.tri(i0,i1,i2);G.tri(i0,i2,i3)};
-   q(wallG,P(0,0,-.16),P(L,0,-.16),P(L,0,0),P(0,0,0),ST,2);
-   q(bankG,P(0,0,-.16),P(L,0,-.16),P(L,bw,-.42),P(0,bw,-.42),GR,3);
-   q(wallG,P(0,bw,-.42),P(L,bw,-.42),P(L,bw+.04,-.62),P(0,bw+.04,-.62),ST,2)}}
+   const np=Math.max(1,Math.ceil(L/6));for(let k=0;k<np;k++){const a0=k*L/np,a1=(k+1)*L/np;
+    q(wallG,P(a0,0,-1.3),P(a1,0,-1.3),P(a1,0,.5),P(a0,0,.5),ST,1.6);q(wallG,P(a0,-.45,.5),P(a1,-.45,.5),P(a1,0,.5),P(a0,0,.5),CP,1.6);q(wallG,P(a0,-.45,.5),P(a0,-.45,0),P(a1,-.45,0),P(a1,-.45,.5),CP,1.6);
+    q(bankG,P(a0,-3.9,.1),P(a1,-3.9,.1),P(a1,-.45,.1),P(a0,-.45,.1),GR,3);q(pathG,P(a0,-3.6,.13),P(a1,-3.6,.13),P(a1,-1.3,.13),P(a0,-1.3,.13),PT,1.6)}}}
+ pathG.mesh(new THREE.MeshStandardMaterial({map:paverT,vertexColors:true,roughness:.9,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2}),scene,false);
  const bm=bankG.mesh(new THREE.MeshStandardMaterial({map:grassT,vertexColors:true,roughness:1,side:THREE.DoubleSide}),scene,false);if(bm)bm.receiveShadow=true;
  const wm=wallG.mesh(new THREE.MeshStandardMaterial({map:paverT,vertexColors:true,roughness:.9,side:THREE.DoubleSide}),scene,false);if(wm)wm.receiveShadow=true}
 LATE.mesh(M.balc,scene,true);LATER.mesh(M.railA,scene,false);
-{const ft=ctex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#3a4046';g.fillRect(0,0,w,5);g.fillRect(0,h-6,w,4);for(let x=6;x<w;x+=21)g.fillRect(x,0,2,h)});ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;LATER2.mesh(new THREE.MeshStandardMaterial({map:ft,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}),scene,false)}
+{const ft=ctex(128,64,(g,w,h)=>{g.clearRect(0,0,w,h);g.fillStyle='#34393e';g.strokeStyle='#34393e';g.fillRect(0,0,w,5);g.fillRect(0,h-6,w,5);g.fillRect(0,0,5,h);g.fillRect(w-5,0,5,h);for(let x=14;x<w-8;x+=12)g.fillRect(x,0,2,h);g.lineWidth=4;g.beginPath();g.arc(w/2,h/2,17,0,7);g.stroke();g.beginPath();g.arc(w/2,h/2,5,0,7);g.fill()});ft.colorSpace=THREE.SRGBColorSpace;ft.anisotropy=8;LATER2.mesh(new THREE.MeshStandardMaterial({map:ft,alphaTest:.5,side:THREE.DoubleSide,metalness:.6,roughness:.5}),scene,false)}
 // coastline: the car stays on land except where a road runs out onto a pier
 if(D.coast)for(const c of D.coast)for(let i=0;i<c.length-2;i+=2){const ax=c[i],az=c[i+1],bx=c[i+2],bz=c[i+3],L=Math.hypot(bx-ax,bz-az);if(L<.5||Math.hypot(ax,az)>3500)continue;const n=Math.max(1,Math.ceil(L/4));for(let k=0;k<n;k++){const x0=ax+(bx-ax)*k/n,z0=az+(bz-az)*k/n,x1=ax+(bx-ax)*(k+1)/n,z1=az+(bz-az)*(k+1)/n,px=(x0+x1)/2,pz=(z0+z1)/2;let onRoad=false;roadGrid.near(px,pz,14,r=>{if(!onRoad&&!r.foot&&segDist(px,pz,r.ax,r.az,r.bx,r.bz)<r.w/2+1)onRoad=true});if(!onRoad)segs.push([x0,z0,x1,z1,'w'])}}
 const PARK_MAX=mobile?92:320,PARK_R=mobile?105:220;
@@ -632,7 +642,7 @@ function refreshNear(px,pz){dynAt={x:px,z:pz};
   segs.push([ax+nx*off,az+nz*off,bx+nx*off,bz+nz*off])}
  G.mesh(mat,chunk(100,-250).grp,true)}
 // orange bollards along kerbs in the main streets, concrete flower pots
-{const pts=[];for(const s of roadSegs){if(s.foot||s.t==='track'||s.t==='service'||s.r.b||!MAJOR.has(s.t))continue;const mx=(s.ax+s.bx)/2,mz=(s.az+s.bz)/2;if(Math.hypot(mx,mz)>420||/Kordonu/.test(D.names[s.n]||''))continue;const L=Math.hypot(s.bx-s.ax,s.bz-s.az);if(L<8)continue;const ux=(s.bx-s.ax)/L,uz=(s.bz-s.az)/L,nx=-uz,nz=ux;
+{const pts=[];for(const s of roadSegs){if(s.foot||s.t==='track'||s.t==='service'||s.r.b||!MAJOR.has(s.t))continue;const mx=(s.ax+s.bx)/2,mz=(s.az+s.bz)/2;if(Math.hypot(mx,mz)>420||/Kordonu|Kuvayi/.test(D.names[s.n]||''))continue;const L=Math.hypot(s.bx-s.ax,s.bz-s.az);if(L<8)continue;const ux=(s.bx-s.ax)/L,uz=(s.bz-s.az)/L,nx=-uz,nz=ux;
   for(const sd of[-1,1])for(let d=4;d<L-4;d+=(mobile?26:5.5)){const px=s.ax+ux*d+nx*(s.w/2+.35)*sd,pz=s.az+uz*d+nz*(s.w/2+.35)*sd;let bad=false;roadGrid.near(px,pz,8,r=>{if(!bad&&!r.foot&&r!==s&&segDist(px,pz,r.ax,r.az,r.bx,r.bz)<r.w/2+.2)bad=true});if(!bad)pts.push([px,pz])}}
  const g=new THREE.CylinderGeometry(.06,.07,.9,5,1,true);g.translate(0,.45,0);const im=new THREE.InstancedMesh(g,new THREE.MeshStandardMaterial({color:0xe8641e,roughness:.6}),Math.max(1,pts.length));im.count=pts.length;const o=new THREE.Object3D();pts.forEach((q,k)=>{o.position.set(q[0],0,q[1]);o.updateMatrix();im.setMatrixAt(k,o.matrix)});scene.add(im)}
 // ---------- collision grid over building edges, quay, parked cars
@@ -790,7 +800,7 @@ function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.
  if((fr++&3)===0){drawMap();const st=streetAt(S.x,S.z);if(st!==lastStreet){lastStreet=st;$('street').firstChild.nodeValue=st||'Gemlik'}}
  snapT+=dt;if(snapT>2){snapT=0;snap()}
  renderer.render(scene,camera)}
-function boot(d){if(d&&typeof d.x==='number'){Object.assign(S,{x:d.x,z:d.z,h:d.h,cam:d.cam|0});if(d.mode==='bike'){S.mode='car';toggle()}}place();updateCam(0,true);cull();respawnAll();loop();window.__ready=true;window.__dbg={svN:()=>svN,estN:()=>estH,realN:()=>realH,renderer,scene,S,realH,estH,chunks,camera,pathHit:(ax,az,bx,bz)=>{let best=null;const x0=Math.floor(Math.min(ax,bx)/CELL),x1=Math.floor(Math.max(ax,bx)/CELL),z0=Math.floor(Math.min(az,bz)/CELL),z1=Math.floor(Math.max(az,bz)/CELL);const dx=bx-ax,dz=bz-az;for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const L=grid.get(gx+','+gz);if(!L)continue;for(const s of L){const ex=s[2]-s[0],ez=s[3]-s[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=((s[0]-ax)*ez-(s[1]-az)*ex)/den,u=((s[0]-ax)*dz-(s[1]-az)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1&&(!best||t<best[0]))best=[+(t*Math.hypot(dx,dz)).toFixed(1),s[4]||'bina/agac/araba']}}return best},snapCam:()=>{updateCam(0,true);cull();refreshNear(S.x,S.z)}}}
+function boot(d){if(d&&typeof d.x==='number'){Object.assign(S,{x:d.x,z:d.z,h:d.h,cam:d.cam|0});if(d.mode==='bike'){S.mode='car';toggle()}}place();updateCam(0,true);cull();respawnAll();loop();window.__ready=true;window.__dbg={kmN:()=>[kmCounted,kmExt],svN:()=>svN,estN:()=>estH,realN:()=>realH,renderer,scene,S,realH,estH,chunks,camera,pathHit:(ax,az,bx,bz)=>{let best=null;const x0=Math.floor(Math.min(ax,bx)/CELL),x1=Math.floor(Math.max(ax,bx)/CELL),z0=Math.floor(Math.min(az,bz)/CELL),z1=Math.floor(Math.max(az,bz)/CELL);const dx=bx-ax,dz=bz-az;for(let gx=x0;gx<=x1;gx++)for(let gz=z0;gz<=z1;gz++){const L=grid.get(gx+','+gz);if(!L)continue;for(const s of L){const ex=s[2]-s[0],ez=s[3]-s[1],den=dx*ez-dz*ex;if(Math.abs(den)<1e-9)continue;const t=((s[0]-ax)*ez-(s[1]-az)*ex)/den,u=((s[0]-ax)*dz-(s[1]-az)*dx)/den;if(t>0&&t<1&&u>=0&&u<=1&&(!best||t<best[0]))best=[+(t*Math.hypot(dx,dz)).toFixed(1),s[4]||'bina/agac/araba']}}return best},snapCam:()=>{updateCam(0,true);cull();refreshNear(S.x,S.z)}}}
 $('load').textContent='Hazır.';
 $('go').onclick=()=>{started=true;$('start').style.display='none';canvas.focus();flash(lastStreet||'Gemlik')};
 window.claude?.hot?.ready?window.claude.hot.ready(boot):boot(window.claude?.hot?.data??{});
